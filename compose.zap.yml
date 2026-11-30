@@ -1,5 +1,5 @@
 # ZAP overlay — merge after compose.yml and compose.browser-tests.yml:
-#   docker compose -f compose.yml -f compose.browser-tests.yml -f compose-github.override-zap.yml up -d --wait digital-waste-tracking-admin-ui selenium-chrome zap
+#   docker compose -f compose.yml -f compose.browser-tests.yml -f compose.zap.yml up -d --wait digital-waste-tracking-admin-ui selenium-chrome zap
 services:
   # OWASP ZAP daemon — HTTP proxy and REST API on port 8080.
   # digital-waste-tracking-fe-uat (PROXY_MODE=zap):
@@ -12,10 +12,6 @@ services:
   zap:
     image: ghcr.io/zaproxy/zaproxy:stable
     user: zap
-    environment:
-      ZAP_REPORTS_DIR: /home/zap/reports
-    volumes:
-      - ./zap-reports:/home/zap/reports:z
     command:
       - zap.sh
       - -daemon
@@ -30,7 +26,7 @@ services:
       - -config
       - api.disablekey=true
     ports:
-      - '8080:8080'
+      - '127.0.0.1:8080:8080'
     networks:
       - cdp-tenant
     healthcheck:

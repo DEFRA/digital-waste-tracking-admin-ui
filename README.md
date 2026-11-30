@@ -278,7 +278,7 @@ The browser reaches the admin UI by its service name, `digital-waste-tracking-ad
 allows that host, and the session cookie isn't `Secure` outside production. floci-az signs the tests
 in, as it does you.
 
-The pull request workflow also starts ZAP (`compose-github.override-zap.yml`) and sends that browser
+The pull request workflow also starts ZAP (`compose.zap.yml`) and sends that browser
 through it. After the scenarios it runs fe-uat's `npm run test:zap`, which fails the job when the
 saved report has a high-risk alert, and uploads `zap-report/` next to the Allure report. The test
 runner calls dwt-client-sync at `http://dwt-client-sync:3001`, which ZAP can open. fe-uat leaves
@@ -288,7 +288,7 @@ excluded from the report.
 To run the same scan locally, add the overlay:
 
 ```bash
-docker compose -f compose.yml -f compose.browser-tests.yml -f compose-github.override-zap.yml up --build -d digital-waste-tracking-admin-ui selenium-chrome zap
+docker compose -f compose.yml -f compose.browser-tests.yml -f compose.zap.yml up --build -d digital-waste-tracking-admin-ui selenium-chrome zap
 docker compose exec -T mongodb mongosh waste-organisation-backend --quiet < ../digital-waste-tracking-fe-uat/test/utils/test-data-organisations.js
 ```
 
