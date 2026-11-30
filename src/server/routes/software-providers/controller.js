@@ -67,8 +67,11 @@ export const softwareProvidersController = {
       otherEnvironment: otherEnvironment
         ? {
             label: environmentLabels[otherEnvironment.environment],
+            // Straight into signing in, then on to this page. Someone signed
+            // in to Entra ID recently goes through without typing anything,
+            // rather than stopping at the other environment's sign-in page
             url: new URL(
-              paths.softwareProviders,
+              `${paths.startSignIn}?redirectTo=${encodeURIComponent(paths.softwareProviders)}`,
               config.get(otherEnvironment.urlConfig)
             ).href
           }
