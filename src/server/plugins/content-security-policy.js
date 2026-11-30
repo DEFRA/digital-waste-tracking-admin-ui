@@ -11,13 +11,14 @@ const contentSecurityPolicy = {
   register: (server) => {
     const policy = [
       "default-src 'self'",
-      "font-src 'self' data:",
-      "connect-src 'self' wss: data:",
+      "font-src 'self'",
+      // No wss: or data: - the app has no websockets or data: URIs to connect to
+      "connect-src 'self'",
       "media-src 'self'",
       "style-src 'self'",
       "script-src 'self' 'sha256-GUQ5ad8JK5KmEWmROf3LZd9ge94daqNvd8xy9YS1iDw='",
-      "img-src 'self' data:",
-      "frame-src 'self' data:",
+      "img-src 'self'",
+      "frame-src 'self'",
       "object-src 'none'",
       "frame-ancestors 'none'",
       // A form sent after the session ends is redirected to sign in again,
