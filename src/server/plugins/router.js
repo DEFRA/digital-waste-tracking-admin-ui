@@ -2,7 +2,10 @@ import inert from '@hapi/inert'
 
 import { home } from '../routes/home/index.js'
 import { health } from '../routes/health/index.js'
-import { serveStaticFiles } from './serve-static-files.js'
+import {
+  noContentTypeSniffing,
+  serveStaticFiles
+} from './serve-static-files.js'
 import { config } from '#/config/config.js'
 import { reporting } from '../routes/reporting/index.js'
 import { wasteOrganisationsReporting } from '../routes/reporting/waste-organisations/index.js'
@@ -59,7 +62,7 @@ export const router = {
             plugin: (await import('@defra/hapi-connect')).default,
             options: {
               path: '/public',
-              middleware: [vite.middlewares]
+              middleware: [noContentTypeSniffing, vite.middlewares]
             }
           })
         })()

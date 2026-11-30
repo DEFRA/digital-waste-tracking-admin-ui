@@ -1,5 +1,8 @@
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { noContentTypeSniffing } from '#/server/plugins/serve-static-files.js'
+
+const publicAsset = '/public/assets/favicon-DV_sg5fv.ico'
 
 describe('#serveStaticFiles', () => {
   let server
@@ -24,5 +27,37 @@ describe('#serveStaticFiles', () => {
 
       expect(statusCode).toBe(statusCodes.noContent)
     })
+
+    test('Should not let a public asset have its content type sniffed', async () => {
+      const { headers, statusCode } = await server.inject({
+        method: 'GET',
+        url: publicAsset
+      })
+
+      expect(statusCode).toBe(statusCodes.ok)
+      expect(headers['x-content-type-options']).toBe('nosniff')
+    })
+  })
+})
+
+describe('#noContentTypeSniffing', () => {
+  const setHeaders = vi.fn()
+
+  beforeEach(() => {
+    setHeaders.mockClear()
+  })
+
+  test('Should not let the content type be sniffed', () => {
+    noContentTypeSniffing({}, { setHeader: setHeaders }, () => {})
+
+    expect(setHeaders).toHaveBeenCalledWith('X-Content-Type-Options', 'nosniff')
+  })
+
+  test('Should carry on to the next middleware', () => {
+    const next = vi.fn()
+
+    noContentTypeSniffing({}, { setHeader: setHeaders }, next)
+
+    expect(next).toHaveBeenCalledOnce()
   })
 })
