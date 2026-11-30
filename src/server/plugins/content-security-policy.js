@@ -20,6 +20,9 @@ const contentSecurityPolicy = {
       "img-src 'self'",
       "frame-src 'self'",
       "object-src 'none'",
+      // base-uri has no fallback to default-src, so set it explicitly; the
+      // app never uses a <base> tag, so nothing is allowed
+      "base-uri 'none'",
       "frame-ancestors 'none'",
       // A form sent after the session ends is redirected to sign in again,
       // and form-action covers where a form's response redirects to

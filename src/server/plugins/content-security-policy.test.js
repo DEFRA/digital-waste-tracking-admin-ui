@@ -36,6 +36,19 @@ describe('#contentSecurityPolicy', () => {
     )
   })
 
+  test('Should not allow a <base> tag to change where resources load from', async () => {
+    const resp = await server.inject({
+      method: 'GET',
+      url: '/',
+      auth: signedInAs()
+    })
+
+    // base-uri does not fall back to default-src, so it must be set explicitly
+    expect(resp.headers['content-security-policy']).toContain(
+      "base-uri 'none'"
+    )
+  })
+
   test('Should not allow wildcard or overly broad scheme sources', async () => {
     const resp = await server.inject({
       method: 'GET',
