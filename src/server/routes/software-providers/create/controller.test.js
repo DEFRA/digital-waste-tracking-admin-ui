@@ -5,6 +5,7 @@ import { config } from '#/config/config.js'
 import { getElementText } from '#/test-helpers/get-element-text.js'
 import { expectServiceErrorAlert } from '#/test-helpers/service-error-alert.js'
 import { signedInAs } from '#/test-helpers/signed-in.js'
+import { withCrumb } from '#/test-helpers/crumb.js'
 
 const { mockAuditWriteAction } = vi.hoisted(() => ({
   mockAuditWriteAction: vi.fn()
@@ -53,12 +54,14 @@ describe('Create new credentials', () => {
   }
 
   function submitName(clientName) {
-    return server.inject({
-      method: 'POST',
-      url: '/software-providers/create',
-      auth,
-      payload: { clientName }
-    })
+    return server.inject(
+      withCrumb({
+        method: 'POST',
+        url: '/software-providers/create',
+        auth,
+        payload: { clientName }
+      })
+    )
   }
 
   beforeAll(async () => {
@@ -562,13 +565,15 @@ describe('Create new credentials', () => {
         clientName: 'Second_Client',
         clientSecret: 'second-client-secret'
       })
-      const second = await server.inject({
-        method: 'POST',
-        url: '/software-providers/create',
-        auth,
-        headers: { cookie: first.cookie },
-        payload: { clientName: 'Second_Client' }
-      })
+      const second = await server.inject(
+        withCrumb({
+          method: 'POST',
+          url: '/software-providers/create',
+          auth,
+          headers: { cookie: first.cookie },
+          payload: { clientName: 'Second_Client' }
+        })
+      )
       const cookie = cookiesFrom(second.headers) || first.cookie
 
       const secretOn = async (url) =>

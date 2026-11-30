@@ -5,6 +5,7 @@ import { getElementText } from '#/test-helpers/get-element-text.js'
 import { JSDOM } from 'jsdom'
 import { expectServiceErrorAlert } from '#/test-helpers/service-error-alert.js'
 import { signedInAs } from '#/test-helpers/signed-in.js'
+import { withCrumb } from '#/test-helpers/crumb.js'
 
 const { mockAuditWriteAction } = vi.hoisted(() => ({
   mockAuditWriteAction: vi.fn()
@@ -47,11 +48,13 @@ describe('Add another secret', () => {
   }
 
   function addAnotherSecret() {
-    return server.inject({
-      method: 'POST',
-      url: `/software-providers/${clientId}/add-secret`,
-      auth
-    })
+    return server.inject(
+      withCrumb({
+        method: 'POST',
+        url: `/software-providers/${clientId}/add-secret`,
+        auth
+      })
+    )
   }
 
   async function getClientPage(headers) {

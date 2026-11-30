@@ -44,9 +44,7 @@ describe('#contentSecurityPolicy', () => {
     })
 
     // base-uri does not fall back to default-src, so it must be set explicitly
-    expect(resp.headers['content-security-policy']).toContain(
-      "base-uri 'none'"
-    )
+    expect(resp.headers['content-security-policy']).toContain("base-uri 'none'")
   })
 
   test('Should not allow wildcard or overly broad scheme sources', async () => {

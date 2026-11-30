@@ -5,6 +5,7 @@ import { getElementText } from '#/test-helpers/get-element-text.js'
 import { JSDOM } from 'jsdom'
 import { expectServiceErrorAlert } from '#/test-helpers/service-error-alert.js'
 import { signedInAs } from '#/test-helpers/signed-in.js'
+import { withCrumb } from '#/test-helpers/crumb.js'
 
 const { mockAuditWriteAction } = vi.hoisted(() => ({
   mockAuditWriteAction: vi.fn()
@@ -141,11 +142,13 @@ describe('#replaceClientCredentialsController', () => {
     }
 
     function replaceSecret() {
-      return server.inject({
-        method: 'POST',
-        url: `/software-providers/${clientId}/replace`,
-        auth: signedInAs()
-      })
+      return server.inject(
+        withCrumb({
+          method: 'POST',
+          url: `/software-providers/${clientId}/replace`,
+          auth: signedInAs()
+        })
+      )
     }
 
     beforeEach(() => {
