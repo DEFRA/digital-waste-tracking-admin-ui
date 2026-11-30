@@ -226,7 +226,7 @@ describe('#softwareProvidersController', () => {
           `Go to ${destinationLabel}`
         )
         expect(environmentLink.getAttribute('href')).toEqual(
-          `https://digital-waste-tracking-admin-ui.${destination}.cdp-int.defra.cloud/software-providers`
+          `https://digital-waste-tracking-admin-ui.${destination}.cdp-int.defra.cloud/login?redirectTo=%2Fsoftware-providers`
         )
       } finally {
         config.set('cdpEnvironment', originalEnvironment)
