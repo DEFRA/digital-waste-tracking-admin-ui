@@ -216,7 +216,8 @@ Either way, the admin UI is at <http://localhost:3000>.
 You sign in with Microsoft Entra ID. Locally, floci-az stands in for Entra ID and signs in its
 dev user, `dev-user@floci-az.local`, without asking anything. The admin UI proves who it is to
 Entra ID with a federated credential, a token from AWS STS for its role rather than a client
-secret, and locally Floci (`floci-sts`) issues that token, as AWS STS does on CDP.
+secret. Locally, the shared stack's `aws-sts-stub` issues that token, as AWS STS does on CDP. It
+also issues the tokens the admin UI calls client sync with.
 
 floci-az builds its addresses from the host name it's called by, so the admin UI and your browser
 both call it `floci-az`. For your browser to find it, add this line to `/etc/hosts` once:

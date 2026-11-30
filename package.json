@@ -13,7 +13,7 @@
     "dev": "AWS_EMF_ENVIRONMENT=Local npm run server:watch",
     "dev:debug": "AWS_EMF_ENVIRONMENT=Local npm run server:debug",
     "docker:dev": "npm run dev",
-    "dev:deps": "docker compose up -d waste-organisation-backend dwt-client-sync floci-az floci-sts-setup",
+    "dev:deps": "docker compose up -d waste-organisation-backend dwt-client-sync floci-az aws-sts-stub",
     "format": "prettier --write \"src/**/*.{js,scss}\" \"**/*.{js,cjs,md,json,config.js,test.js}\"",
     "format:check": "prettier --check \"src/**/*.{js,scss}\" \"**/*.{js,cjs,md,json,config.js,test.js}\"",
     "git:pre-commit-hook": "npm run security-audit && npm run format:check && npm run lint && npm test",
