@@ -25,7 +25,9 @@ services:
       - api.addrs.addr.regex=true
       - -config
       - api.disablekey=true
-    ports:
+    # Shared compose already publishes 8080:8080. !override replaces that
+    # list; appending would bind 8080 twice and the second bind fails.
+    ports: !override
       - '127.0.0.1:8080:8080'
     networks:
       - cdp-tenant
