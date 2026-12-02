@@ -6,6 +6,7 @@ import {
 
 import { config } from '#/config/config.js'
 import { paths } from '#/server/common/constants/paths.js'
+import { createStsClient } from '#/server/common/helpers/sts-client.js'
 
 export const entraStrategy = 'entra'
 
@@ -59,7 +60,8 @@ export const entraId = {
             // post, so the Lax session cookie comes back with them
             responseMode: 'query',
             authProvider: new WebIdentityTokenProvider({
-              audience: [federatedCredentialAudience]
+              audience: [federatedCredentialAudience],
+              stsClient: createStsClient()
             })
           },
           // Holds the sign-in's PKCE verifier and state until the callback
