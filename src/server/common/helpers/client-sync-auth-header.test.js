@@ -40,7 +40,8 @@ describe('#clientSyncAuthHeader', () => {
       await expect(clientSyncAuthHeader()).resolves.toBe('Bearer a-token')
       expect(WebIdentityTokenProvider).toHaveBeenCalledWith({
         audience: ['dwt-client-sync'],
-        earlyRefreshMs: 30_000
+        earlyRefreshMs: 30_000,
+        stsClient: expect.anything()
       })
     })
 

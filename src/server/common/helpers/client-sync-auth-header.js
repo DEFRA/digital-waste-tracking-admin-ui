@@ -3,6 +3,7 @@ import { WebIdentityTokenProvider } from '@defra/hapi-auth-oidc'
 import { config } from '#/config/config.js'
 import { generateServiceAuthHeader } from '#/server/common/helpers/generate-service-auth-header.js'
 import { createLogger } from '#/server/common/helpers/logging/logger.js'
+import { createStsClient } from '#/server/common/helpers/sts-client.js'
 
 const logger = createLogger()
 
@@ -28,7 +29,8 @@ export async function clientSyncAuthHeader() {
 
   tokenProvider ??= new WebIdentityTokenProvider({
     audience: [audience],
-    earlyRefreshMs
+    earlyRefreshMs,
+    stsClient: createStsClient()
   })
 
   const token = await tokenProvider.getCredentials(logger)
