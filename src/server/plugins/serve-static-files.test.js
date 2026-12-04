@@ -1,8 +1,8 @@
+import { readFile } from 'node:fs/promises'
+
 import { createServer } from '#/server/server.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { noContentTypeSniffing } from '#/server/plugins/serve-static-files.js'
-
-const publicAsset = '/public/assets/favicon-DV_sg5fv.ico'
 
 describe('#serveStaticFiles', () => {
   let server
@@ -29,9 +29,17 @@ describe('#serveStaticFiles', () => {
     })
 
     test('Should not let a public asset have its content type sniffed', async () => {
+      const manifest = JSON.parse(
+        await readFile('.public/.vite/manifest.json', 'utf8')
+      )
+      const favicon =
+        manifest[
+          'node_modules/govuk-frontend/dist/govuk/assets/images/favicon.ico'
+        ]
+
       const { headers, statusCode } = await server.inject({
         method: 'GET',
-        url: publicAsset
+        url: `/public/${favicon.file}`
       })
 
       expect(statusCode).toBe(statusCodes.ok)
