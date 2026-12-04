@@ -93,7 +93,7 @@ describe('Anti-CSRF tokens', () => {
       }
     })
 
-    test('Should set the crumb cookie HttpOnly and SameSite=Strict', async () => {
+    test('Should set the crumb cookie HttpOnly and SameSite=Lax', async () => {
       if (secretCount) {
         clientSyncHas(clientWith(secretCount))
       }
@@ -104,7 +104,7 @@ describe('Anti-CSRF tokens', () => {
         .find((c) => c.startsWith('crumb='))
 
       expect(cookie).toContain('HttpOnly')
-      expect(cookie).toContain('SameSite=Strict')
+      expect(cookie).toContain('SameSite=Lax')
     })
   })
 

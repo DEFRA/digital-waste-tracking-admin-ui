@@ -12,7 +12,7 @@ export const crumb = {
     cookieOptions: {
       isSecure: config.get('session.cookie.secure'),
       isHttpOnly: true,
-      isSameSite: 'Strict',
+      isSameSite: 'Lax',
       path: '/'
     }
   }
