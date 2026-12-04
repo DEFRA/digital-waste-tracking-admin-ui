@@ -5,6 +5,7 @@ import { config } from '#/config/config.js'
 import { getElementText } from '#/test-helpers/get-element-text.js'
 import { expectServiceErrorAlert } from '#/test-helpers/service-error-alert.js'
 import { signedInAs } from '#/test-helpers/signed-in.js'
+import { withCrumb } from '#/test-helpers/crumb.js'
 
 const { mockAuditWriteAction } = vi.hoisted(() => ({
   mockAuditWriteAction: vi.fn()
@@ -142,11 +143,14 @@ describe('Delete a software provider', () => {
     test.each(['GET', 'POST'])(
       'Should go to the Software providers page, without asking Client Sync, for an id that cannot be a client (%s)',
       async (method) => {
-        const { statusCode, headers } = await server.inject({
+        const options = {
           method,
           url: '/software-providers/not-an-id/delete',
           auth
-        })
+        }
+        const { statusCode, headers } = await server.inject(
+          method === 'POST' ? withCrumb(options) : options
+        )
 
         expect(statusCode).toEqual(302)
         expect(headers.location).toEqual('/software-providers')
@@ -157,12 +161,14 @@ describe('Delete a software provider', () => {
 
   describe('Deleting', () => {
     function confirm(cookie) {
-      return server.inject({
-        method: 'POST',
-        url: deletePath,
-        auth,
-        headers: { ...(cookie && { cookie }) }
-      })
+      return server.inject(
+        withCrumb({
+          method: 'POST',
+          url: deletePath,
+          auth,
+          headers: { ...(cookie && { cookie }) }
+        })
+      )
     }
 
     function softwareProvidersPage(cookie) {

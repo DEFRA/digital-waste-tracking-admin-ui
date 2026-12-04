@@ -12,6 +12,7 @@
       <p class="moj-interruption-card__body" data-testid="interruption-card-text">{{ params.text }}</p>
     {% endif %}
     <form method="post" novalidate data-module="app-single-submit">
+      <input type="hidden" name="crumb" value="{{ params.crumb }}">
       <div class="govuk-button-group moj-interruption-card__actions">
         {{ govukButton({
           text: params.buttonText,
