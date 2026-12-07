@@ -238,8 +238,9 @@ it on the Enterprise Application. Roles are read when someone signs in, so a cha
 applies the next time they sign in.
 
 floci-az can't give its users roles, so locally `ENTRA_LOCAL_ROLES` gives everyone who signs in
-the roles listed (`Admin` in `compose.yml` and `.env.example`). The admin UI won't start with it
-set in a CDP environment.
+the roles listed (`Admin` in `compose.yml` and `.env.example`). This is for local use only. If it's
+set in a CDP environment, the admin UI refuses to start, so it can't give everyone the Admin role
+by mistake.
 
 On CDP, set `ENTRA_CLIENT_ID`, `ENTRA_DISCOVERY_URI`
 (`https://login.microsoftonline.com/<tenant ID>/v2.0/.well-known/openid-configuration`) and
