@@ -226,7 +226,7 @@ describe('Signing in with Entra ID', () => {
         expect(
           textOf(homePage.querySelector('[data-testid="no-admin-role"]'))
         ).toEqual(
-          'You need the Administrator role to use them. To get access, ask the DWT Software Provider team.'
+          'You do not have access to these. If you think you should have access, email wastetracking_developers@defra.gov.uk.'
         )
         expect(
           [...homePage.querySelectorAll('.govuk-service-navigation__item')].map(
@@ -238,15 +238,18 @@ describe('Signing in with Entra ID', () => {
         const document = documentOf(result)
         expect(statusCode).toEqual(statusCodes.forbidden)
         expect(document.title.trim()).toEqual(
-          'You do not have access to this page - Local - DWT admin portal'
+          'You do not have access to this service - Local - DWT admin portal'
         )
         expect(headingsOf(document)).toEqual([
-          'You do not have access to this page'
+          'You do not have access to this service'
         ])
         expect([...document.querySelectorAll('main p')].map(textOf)).toEqual([
-          'You need the Administrator role to use this page.',
-          'To get access, ask the DWT Software Provider team.'
+          'If you think you should have access, email wastetracking_developers@defra.gov.uk.'
         ])
+        expect(document.querySelector('main a').getAttribute('href')).toEqual(
+          'mailto:wastetracking_developers@defra.gov.uk'
+        )
+        expectSignedOutHeader(document)
 
         expect(
           (await get('/reporting/waste-organisations')).statusCode
