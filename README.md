@@ -231,8 +231,8 @@ it. Its Enterprise Application should have "Assignment required" on, with only t
 group assigned.
 
 What they can do once signed in depends on their app roles, which Entra ID sends in the token's
-`roles` claim. Anyone signed in can see the home page. Every other page needs the Administrator
-role, and shows "You do not have access to this service" without it. The role's value on the app
+`roles` claim. Every page needs the Administrator role. Without it, every page shows "You do not
+have access to this service", with an email address to ask for access. The role's value on the app
 registration must be exactly `Admin`, as it's case-sensitive, and the admin UI's group assigned to
 it on the Enterprise Application. Roles are read when someone signs in, so a change in Entra ID
 applies the next time they sign in.

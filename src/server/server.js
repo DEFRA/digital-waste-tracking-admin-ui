@@ -94,7 +94,7 @@ export async function createServer() {
     return h.continue
   })
 
-  // Every page needs the admin role, unless its route says otherwise
+  // Every page needs the Admin role, unless its route says otherwise
   server.auth.default({
     strategy: entraStrategy,
     access: { scope: [roles.admin] }

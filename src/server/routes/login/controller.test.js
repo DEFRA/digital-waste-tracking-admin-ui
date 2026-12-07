@@ -58,7 +58,8 @@ describe('Signing in with Entra ID', () => {
     oid: 'user-object-id',
     preferred_username: 'jo.bloggs@defra.gov.uk',
     email: 'jo.bloggs@example.com',
-    name: 'Jo Bloggs'
+    name: 'Jo Bloggs',
+    roles: ['Admin']
   }
 
   // The cookies a browser would send back, by name, latest first
@@ -155,14 +156,18 @@ describe('Signing in with Entra ID', () => {
       id: 'user-object-id',
       username: 'jo.bloggs@defra.gov.uk',
       name: 'Jo Bloggs',
-      roles: [],
-      scope: []
+      roles: ['Admin'],
+      scope: ['Admin']
     })
   })
 
   describe('Roles', () => {
+    // Their claims, with only the roles given
     const signInWith = async (roleClaims) => {
-      oidc.callback.mockResolvedValue({ claims: { ...claims, ...roleClaims } })
+      const { roles, ...withoutRoles } = claims
+      oidc.callback.mockResolvedValue({
+        claims: { ...withoutRoles, ...roleClaims }
+      })
       await get('/login')
       await get('/auth?code=a-code&state=a-state')
     }
@@ -216,52 +221,49 @@ describe('Signing in with Entra ID', () => {
       ['an empty list of roles', { roles: [] }],
       ['only other roles', { roles: ['admin', 'ADMIN', 'reader'] }]
     ])(
-      'Should only let someone with %s see the home page',
+      'Should show someone with %s the no access page on every page',
       async (_, roleClaims) => {
         await signInWith(roleClaims)
 
-        const home = await get('/')
-        const homePage = documentOf(home.result)
-        expect(home.statusCode).toEqual(statusCodes.ok)
-        expect(
-          textOf(homePage.querySelector('[data-testid="no-admin-role"]'))
-        ).toEqual(
-          'You do not have access to these. If you think you should have access, email wastetracking_developers@defra.gov.uk.'
-        )
-        expect(
-          [...homePage.querySelectorAll('.govuk-service-navigation__item')].map(
-            textOf
+        for (const page of [
+          '/',
+          '/software-providers',
+          '/software-providers/create',
+          '/reporting/waste-organisations'
+        ]) {
+          const { statusCode, result } = await get(page)
+          const document = documentOf(result)
+
+          expect(statusCode).toEqual(statusCodes.forbidden)
+          expect(document.title.trim()).toEqual(
+            'You do not have access to this service - Local - DWT admin portal'
           )
-        ).toEqual(['DWT admin portal'])
-
-        const { statusCode, result } = await get('/software-providers')
-        const document = documentOf(result)
-        expect(statusCode).toEqual(statusCodes.forbidden)
-        expect(document.title.trim()).toEqual(
-          'You do not have access to this service - Local - DWT admin portal'
-        )
-        expect(headingsOf(document)).toEqual([
-          'You do not have access to this service'
-        ])
-        expect([...document.querySelectorAll('main p')].map(textOf)).toEqual([
-          'If you think you should have access, email wastetracking_developers@defra.gov.uk.'
-        ])
-        expect(document.querySelector('main a').getAttribute('href')).toEqual(
-          'mailto:wastetracking_developers@defra.gov.uk'
-        )
-        expectSignedOutHeader(document)
-
-        expect(
-          (await get('/reporting/waste-organisations')).statusCode
-        ).toEqual(statusCodes.forbidden)
+          expect(headingsOf(document)).toEqual([
+            'You do not have access to this service'
+          ])
+          expect([...document.querySelectorAll('main p')].map(textOf)).toEqual([
+            'If you think you should have access, email wastetracking_developers@defra.gov.uk.'
+          ])
+          // The address is the link, and the full stop after it isn't
+          const link = document.querySelector('main p a')
+          expect(textOf(link)).toEqual('wastetracking_developers@defra.gov.uk')
+          expect(link.getAttribute('href')).toEqual(
+            'mailto:wastetracking_developers@defra.gov.uk'
+          )
+          expect(link.classList.contains('govuk-link')).toBe(true)
+          expect(
+            document.querySelector('main button, main .govuk-button')
+          ).toBeNull()
+          expectSignedOutHeader(document)
+        }
       }
     )
 
-    test('Should not show the home page message to someone with the admin role', async () => {
+    test('Should show someone with the role the DWT admin portal page when they sign in', async () => {
       await signInWith({ roles: ['Admin'] })
 
       const document = documentOf((await get('/')).result)
-      expect(document.querySelector('[data-testid="no-admin-role"]')).toBeNull()
+      expect(headingsOf(document)).toEqual(['DWT admin portal'])
     })
 
     test('Should send someone without the role to the page, not round sign in again', async () => {
