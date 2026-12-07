@@ -1,5 +1,6 @@
 import { JSDOM } from 'jsdom'
 
+import { crumbFieldName } from '#/server/common/constants/crumb.js'
 import { createServer } from '#/server/server.js'
 import { signedInAs } from '#/test-helpers/signed-in.js'
 import { withCrumb } from '#/test-helpers/crumb.js'
@@ -9,6 +10,7 @@ vi.mock('#/server/common/helpers/audit-write-action.js', () => ({
 }))
 
 const auth = signedInAs()
+
 const clientId = '1c847b529de64a03b7f852c96e1d4a37'
 
 const clientWith = (secretCount) => ({
@@ -84,11 +86,15 @@ describe('Anti-CSRF tokens', () => {
       ]
       expect(forms.length).toBeGreaterThan(0)
 
-      const cookieCrumb = cookiesFrom(headers).match(/crumb=([^;]+)/)?.[1]
+      const cookieCrumb = cookiesFrom(headers).match(
+        new RegExp(`${crumbFieldName}=([^;]+)`)
+      )?.[1]
       expect(cookieCrumb).toBeTruthy()
 
       for (const form of forms) {
-        const input = form.querySelector('input[type="hidden"][name="crumb"]')
+        const input = form.querySelector(
+          `input[type="hidden"][name="${crumbFieldName}"]`
+        )
         expect(input?.value).toEqual(cookieCrumb)
       }
     })
@@ -101,7 +107,7 @@ describe('Anti-CSRF tokens', () => {
       const { headers } = await server.inject({ method: 'GET', url, auth })
       const cookie = [headers['set-cookie']]
         .flat()
-        .find((c) => c.startsWith('crumb='))
+        .find((c) => c.startsWith('csrf_token='))
 
       expect(cookie).toContain('HttpOnly')
       expect(cookie).toContain('SameSite=Lax')
@@ -132,8 +138,8 @@ describe('Anti-CSRF tokens', () => {
         method: 'POST',
         url,
         auth,
-        headers: { cookie: 'crumb=the-real-crumb' },
-        payload: { ...payload, crumb: 'a-forged-crumb' }
+        headers: { cookie: 'csrf_token=the-real-crumb' },
+        payload: { ...payload, csrf_token: 'a-forged-crumb' }
       })
 
       expect(statusCode).toEqual(403)
@@ -145,7 +151,7 @@ describe('Anti-CSRF tokens', () => {
         method: 'POST',
         url,
         auth,
-        payload: { ...payload, crumb: 'a-crumb' }
+        payload: { ...payload, csrf_token: 'a-crumb' }
       })
 
       expect(statusCode).toEqual(403)
@@ -158,7 +164,6 @@ describe('Anti-CSRF tokens', () => {
       const { statusCode } = await server.inject(
         withCrumb({ method: 'POST', url, auth, payload })
       )
-
       expect(statusCode).not.toEqual(403)
     })
   })

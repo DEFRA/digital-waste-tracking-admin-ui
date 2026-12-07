@@ -4,7 +4,7 @@
 
 {% block pageContent %}
   {{ appInterruptionCard({
-    crumb: crumb,
+    csrfToken: csrf_token,
     heading: pageTitle,
     text: "You will delete the entire record for " + clientName + ", including all the credentials, in " + environment + " only.",
     buttonText: "Yes, delete software provider",

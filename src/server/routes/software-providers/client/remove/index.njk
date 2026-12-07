@@ -5,7 +5,7 @@
 
 {% block pageContent %}
   {% call appInterruptionCard({
-    crumb: crumb,
+    csrfToken: csrf_token,
     heading: "Are you sure you want to remove this secret?",
     buttonText: "Yes, remove secret",
     backLink: { text: "Go back to software provider", href: softwareProviderPath }

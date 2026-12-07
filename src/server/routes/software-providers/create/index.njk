@@ -25,7 +25,7 @@
       <h1 class="govuk-heading-l" data-testid="app-heading-title">{{ pageTitle }}</h1>
 
       <form method="post" novalidate data-module="app-single-submit">
-        <input type="hidden" name="crumb" value="{{ crumb }}">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
         {{ govukInput({
           label: {
             text: "Client name",

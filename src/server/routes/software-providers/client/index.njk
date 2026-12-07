@@ -133,7 +133,7 @@
       {% if addSecretPath %}
         {# Adds the secret straight away, as another can be added without risk #}
         <form method="post" action="{{ addSecretPath }}">
-          <input type="hidden" name="crumb" value="{{ crumb }}">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
           {{ govukButton({
             text: "Add another secret",
             classes: "govuk-button--secondary",
