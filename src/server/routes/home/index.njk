@@ -13,6 +13,9 @@
           <li>manage software provider credentials</li>
           <li>search waste organisations</li>
         </ul>
+        {% if not hasAdminRole %}
+          <p class="govuk-body" data-testid="no-admin-role">You need the Administrator role to use them. To get access, ask the DWT Software Provider team.</p>
+        {% endif %}
       </div>
     </div>
   </div>

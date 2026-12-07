@@ -35,6 +35,22 @@ export function catchAll(request, h) {
   }
 
   const statusCode = response.output.statusCode
+
+  // Signed in, but without the role the page needs (see server.js)
+  if (
+    statusCode === statusCodes.forbidden &&
+    response.message === 'Insufficient scope'
+  ) {
+    request.logger.info(
+      `${request.auth.credentials?.username} does not have the role for ${request.path}`
+    )
+    return h
+      .view('error/no-access', {
+        pageTitle: 'You do not have access to this page'
+      })
+      .code(statusCode)
+  }
+
   const errorMessage = statusCodeMessage(statusCode)
 
   if (statusCode >= statusCodes.internalServerError) {

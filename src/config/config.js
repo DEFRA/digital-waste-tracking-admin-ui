@@ -29,6 +29,21 @@ convict.addFormat({
     emails.forEach((email) => convictFormatWithValidator.email.validate(email))
 })
 
+// Names separated by commas, ignoring spaces around them and empty entries
+convict.addFormat({
+  name: 'list',
+  coerce: (value) =>
+    value
+      .split(',')
+      .map((name) => name.trim())
+      .filter(Boolean),
+  validate: (names) => {
+    if (!Array.isArray(names)) {
+      throw new TypeError('must be a list')
+    }
+  }
+})
+
 export const config = convict({
   serviceVersion: {
     doc: 'The service version, this variable is injected into your docker container in CDP environments',
@@ -217,6 +232,12 @@ export const config = convict({
       format: String,
       default: 'digital-waste-tracking-admin-ui',
       env: 'ENTRA_FEDERATED_CREDENTIAL_AUDIENCE'
+    },
+    localRoles: {
+      doc: "Roles to give everyone who signs in, as floci-az can't give its users roles. Locally only",
+      format: 'list',
+      default: [],
+      env: 'ENTRA_LOCAL_ROLES'
     }
   },
   redis: {

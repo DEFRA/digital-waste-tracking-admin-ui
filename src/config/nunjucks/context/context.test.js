@@ -40,7 +40,10 @@ describe('context and cache', () => {
   })
 
   describe('#context', () => {
-    const mockRequest = { path: '/' }
+    const mockRequest = {
+      path: '/',
+      auth: { credentials: { scope: ['Admin'] } }
+    }
 
     describe('When Vite manifest file read succeeds', () => {
       let contextImport
@@ -145,7 +148,10 @@ describe('context and cache', () => {
   })
 
   describe('#context cache', () => {
-    const mockRequest = { path: '/' }
+    const mockRequest = {
+      path: '/',
+      auth: { credentials: { scope: ['Admin'] } }
+    }
     let contextResult
 
     describe('Vite manifest file cache', () => {

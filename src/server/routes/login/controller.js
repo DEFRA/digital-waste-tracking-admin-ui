@@ -2,6 +2,7 @@ import { paths } from '#/server/common/constants/paths.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { signedInUserKey } from '#/server/plugins/entra-id.js'
 import { safeRedirectPath } from '#/server/common/helpers/safe-redirect-path.js'
+import { config } from '#/config/config.js'
 
 // Where the user was going, kept in the session while they sign in
 const redirectToKey = 'signInRedirectTo'
@@ -105,7 +106,11 @@ export const signInCallbackController = {
       id: claims.oid,
       // Logged as the user in audit lines and metrics
       username: claims.preferred_username ?? claims.email ?? claims.oid,
-      name: claims.name
+      name: claims.name,
+      // The app roles they've been given in Entra ID, if any
+      roles: [
+        ...new Set([...(claims.roles ?? []), ...config.get('entra.localRoles')])
+      ]
     })
 
     return h.redirect(redirectTo)

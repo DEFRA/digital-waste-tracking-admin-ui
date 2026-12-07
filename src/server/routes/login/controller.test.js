@@ -1,6 +1,7 @@
 import { JSDOM } from 'jsdom'
 
 import { createServer } from '#/server/server.js'
+import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const documentOf = (html) => new JSDOM(html).window.document
@@ -153,7 +154,142 @@ describe('Signing in with Entra ID', () => {
     expect(credentials).toEqual({
       id: 'user-object-id',
       username: 'jo.bloggs@defra.gov.uk',
-      name: 'Jo Bloggs'
+      name: 'Jo Bloggs',
+      roles: [],
+      scope: []
+    })
+  })
+
+  describe('Roles', () => {
+    const signInWith = async (roleClaims) => {
+      oidc.callback.mockResolvedValue({ claims: { ...claims, ...roleClaims } })
+      await get('/login')
+      await get('/auth?code=a-code&state=a-state')
+    }
+
+    // Takes the roles out of the session, as one from before roles were kept
+    let stripRoles = false
+
+    beforeAll(() => {
+      server.ext('onPreAuth', (request, h) => {
+        const user = request.yar.get('signedInUser')
+        if (stripRoles && user) {
+          const { roles, ...before } = user
+          request.yar.set('signedInUser', before)
+        }
+        return h.continue
+      })
+    })
+
+    beforeEach(() => {
+      // The pages' backends, with nothing in them
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: statusCodes.ok,
+          json: () => Promise.resolve([])
+        })
+      )
+    })
+
+    afterEach(() => {
+      config.set('entra.localRoles', [])
+      stripRoles = false
+      vi.unstubAllGlobals()
+    })
+
+    test('Should let someone with the admin role see every page', async () => {
+      await signInWith({ roles: ['Admin'] })
+
+      expect((await get('/')).statusCode).toEqual(statusCodes.ok)
+      expect((await get('/software-providers')).statusCode).toEqual(
+        statusCodes.ok
+      )
+      expect((await get('/reporting/waste-organisations')).statusCode).toEqual(
+        statusCodes.ok
+      )
+    })
+
+    test.each([
+      ['no roles', {}],
+      ['an empty list of roles', { roles: [] }],
+      ['only other roles', { roles: ['admin', 'ADMIN', 'reader'] }]
+    ])(
+      'Should only let someone with %s see the home page',
+      async (_, roleClaims) => {
+        await signInWith(roleClaims)
+
+        const home = await get('/')
+        const homePage = documentOf(home.result)
+        expect(home.statusCode).toEqual(statusCodes.ok)
+        expect(
+          textOf(homePage.querySelector('[data-testid="no-admin-role"]'))
+        ).toEqual(
+          'You need the Administrator role to use them. To get access, ask the DWT Software Provider team.'
+        )
+        expect(
+          [...homePage.querySelectorAll('.govuk-service-navigation__item')].map(
+            textOf
+          )
+        ).toEqual(['DWT admin portal'])
+
+        const { statusCode, result } = await get('/software-providers')
+        const document = documentOf(result)
+        expect(statusCode).toEqual(statusCodes.forbidden)
+        expect(document.title.trim()).toEqual(
+          'You do not have access to this page - Local - DWT admin portal'
+        )
+        expect(headingsOf(document)).toEqual([
+          'You do not have access to this page'
+        ])
+        expect([...document.querySelectorAll('main p')].map(textOf)).toEqual([
+          'You need the Administrator role to use this page.',
+          'To get access, ask the DWT Software Provider team.'
+        ])
+
+        expect(
+          (await get('/reporting/waste-organisations')).statusCode
+        ).toEqual(statusCodes.forbidden)
+      }
+    )
+
+    test('Should not show the home page message to someone with the admin role', async () => {
+      await signInWith({ roles: ['Admin'] })
+
+      const document = documentOf((await get('/')).result)
+      expect(document.querySelector('[data-testid="no-admin-role"]')).toBeNull()
+    })
+
+    test('Should send someone without the role to the page, not round sign in again', async () => {
+      await signInWith({})
+
+      const { statusCode, headers } = await get(
+        '/sign-in?redirectTo=%2Fsoftware-providers'
+      )
+      expect(statusCode).toEqual(statusCodes.found)
+      expect(headers.location).toEqual('/software-providers')
+    })
+
+    test('Should add the local roles, for floci-az, which gives none', async () => {
+      config.set('entra.localRoles', ['Admin'])
+      await signInWith({})
+
+      expect((await get('/software-providers')).statusCode).toEqual(
+        statusCodes.ok
+      )
+    })
+
+    test('Should ask someone signed in before roles were kept to sign in again', async () => {
+      await signInWith({ roles: ['Admin'] })
+      expect((await get('/')).statusCode).toEqual(statusCodes.ok)
+
+      // Their session, as it was before roles were kept
+      stripRoles = true
+      const { statusCode, headers } = await get('/')
+
+      expect(statusCode).toEqual(statusCodes.found)
+      expect(headers.location).toMatch(/^\/sign-in/)
     })
   })
 

@@ -1,7 +1,8 @@
 import { buildNavigation } from './build-navigation.js'
 
+// Signed in with the admin role, unless given other credentials
 function mockRequest(options) {
-  return { ...options }
+  return { auth: { credentials: { scope: ['Admin'] } }, ...options }
 }
 
 describe('#buildNavigation', () => {
@@ -58,5 +59,24 @@ describe('#buildNavigation', () => {
     )
 
     expect(softwareProviders.current).toBe(current)
+  })
+
+  test.each([
+    ['other roles', { scope: ['other'] }],
+    ['no roles', { scope: [] }],
+    ['no scope at all', {}]
+  ])(
+    'Should only link to the home page for someone with %s',
+    (_, credentials) => {
+      expect(
+        buildNavigation(mockRequest({ path: '/', auth: { credentials } }))
+      ).toEqual([{ current: true, text: 'DWT admin portal', href: '/' }])
+    }
+  )
+
+  test('Should only link to the home page with no request', () => {
+    expect(buildNavigation()).toEqual([
+      { current: false, text: 'DWT admin portal', href: '/' }
+    ])
   })
 })

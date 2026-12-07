@@ -1,0 +1,11 @@
+{% extends 'layouts/page.njk' %}
+
+{% block pageContent %}
+  <div class="govuk-grid-row">
+    <div class="govuk-grid-column-two-thirds">
+      <h1 class="govuk-heading-l" data-testid="app-heading-title">{{ pageTitle }}</h1>
+      <p class="govuk-body">You need the Administrator role to use this page.</p>
+      <p class="govuk-body">To get access, ask the DWT Software Provider team.</p>
+    </div>
+  </div>
+{% endblock %}

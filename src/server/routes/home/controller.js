@@ -1,13 +1,15 @@
+import { hasAdminRole } from '#/server/common/helpers/has-admin-role.js'
+
 /**
- * A GDS styled example home page controller.
- * Provided as an example, remove or modify as required.
+ * The home page, which anyone signed in can see, with or without a role.
  */
 export const homeController = {
-  handler(_request, h) {
+  handler(request, h) {
     return h.view('home/index', {
       pageTitle: 'Home',
       heading: 'DWT admin portal',
-      serviceName: 'DWT admin portal'
+      serviceName: 'DWT admin portal',
+      hasAdminRole: hasAdminRole(request)
     })
   }
 }
