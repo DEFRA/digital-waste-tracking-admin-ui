@@ -85,6 +85,14 @@ describe('Local roles', () => {
     expect(config.get('entra.localRoles')).toEqual(roles)
   })
 
+  test('Should only accept a list of roles', () => {
+    config.set('entra.localRoles', 5)
+
+    expect(() => config.validate({ allowed: 'warn' })).toThrow(
+      'entra.localRoles: must be a list'
+    )
+  })
+
   test('Should not start in a CDP environment with local roles set', async () => {
     config.set('entra.localRoles', ['Admin'])
     config.set('cdpEnvironment', 'dev')

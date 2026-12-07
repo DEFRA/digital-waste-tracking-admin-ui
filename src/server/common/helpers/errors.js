@@ -41,8 +41,11 @@ export function catchAll(request, h) {
     statusCode === statusCodes.forbidden &&
     response.message === 'Insufficient scope'
   ) {
+    // The user, as the request logger only adds them once roles have passed
+    const user = request.auth.credentials?.username
     request.logger.info(
-      `${request.auth.credentials?.username} does not have the role for ${request.path}`
+      { user: { id: user, name: user } },
+      `Does not have the role for ${request.path}`
     )
     return h
       .view('error/no-access', {
