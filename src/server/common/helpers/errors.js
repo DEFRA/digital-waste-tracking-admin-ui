@@ -1,5 +1,5 @@
 import { statusCodes } from '../constants/status-codes.js'
-import { accessEmail } from '../constants/roles.js'
+import { config } from '#/config/config.js'
 
 /**
  * The message for a status code, as the page says it.
@@ -51,7 +51,7 @@ export function catchAll(request, h) {
     return h
       .view('error/no-access', {
         pageTitle: 'You do not have access to this service',
-        accessEmail,
+        accessEmail: config.get('accessEmail'),
         // As signed out: no navigation, and a green line under the header
         signedOut: true
       })

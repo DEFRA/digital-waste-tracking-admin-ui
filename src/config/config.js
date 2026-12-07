@@ -380,6 +380,12 @@ export const config = convict({
       env: 'CLIENT_CREDENTIALS_API_URL'
     }
   },
+  accessEmail: {
+    doc: 'Where someone signed in without a role is told to ask for access',
+    format: 'email',
+    default: 'wastetracking_developers@defra.gov.uk',
+    env: 'ACCESS_EMAIL'
+  },
   // CDP's process for credentials that may have been exposed: email the
   // security team, copying in these people
   securityTeam: {

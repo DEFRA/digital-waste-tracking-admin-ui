@@ -200,6 +200,7 @@ describe('Signing in with Entra ID', () => {
 
     afterEach(() => {
       config.set('entra.localRoles', [])
+      config.reset('accessEmail')
       stripRoles = false
       vi.unstubAllGlobals()
     })
@@ -258,6 +259,18 @@ describe('Signing in with Entra ID', () => {
         }
       }
     )
+
+    test('Should give the address set in ACCESS_EMAIL', async () => {
+      config.set('accessEmail', 'admin-ui-access@defra.gov.uk')
+      await signInWith({})
+
+      const document = documentOf((await get('/')).result)
+      const link = document.querySelector('main p a')
+      expect(textOf(link)).toEqual('admin-ui-access@defra.gov.uk')
+      expect(link.getAttribute('href')).toEqual(
+        'mailto:admin-ui-access@defra.gov.uk'
+      )
+    })
 
     test('Should show someone with the role the DWT admin portal page when they sign in', async () => {
       await signInWith({ roles: ['Admin'] })
