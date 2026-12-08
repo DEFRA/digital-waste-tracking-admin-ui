@@ -1,4 +1,5 @@
 import { statusCodes } from '../constants/status-codes.js'
+import { config } from '#/config/config.js'
 
 /**
  * The message for a status code, as the page says it.
@@ -35,6 +36,28 @@ export function catchAll(request, h) {
   }
 
   const statusCode = response.output.statusCode
+
+  // Signed in, but without the role the page needs (see server.js)
+  if (
+    statusCode === statusCodes.forbidden &&
+    response.message === 'Insufficient scope'
+  ) {
+    // The user, as the request logger only adds them once roles have passed
+    const user = request.auth.credentials?.username
+    request.logger.info(
+      { user: { id: user, name: user } },
+      `Does not have the role for ${request.path}`
+    )
+    return h
+      .view('error/no-access', {
+        pageTitle: 'You do not have access to this service',
+        accessEmail: config.get('accessEmail'),
+        // As signed out: no navigation, and a green line under the header
+        signedOut: true
+      })
+      .code(statusCode)
+  }
+
   const errorMessage = statusCodeMessage(statusCode)
 
   if (statusCode >= statusCodes.internalServerError) {

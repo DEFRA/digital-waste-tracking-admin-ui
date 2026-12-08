@@ -18,6 +18,7 @@ import { contentSecurityPolicy } from './plugins/content-security-policy.js'
 import { metrics } from '@defra/cdp-metrics'
 import { entraId, entraStrategy } from './plugins/entra-id.js'
 import { paths } from '#/server/common/constants/paths.js'
+import { roles } from '#/server/common/constants/roles.js'
 
 /**
  * Creates the hapi server, with its plugins, cache and routes set up, ready to
@@ -93,7 +94,11 @@ export async function createServer() {
     return h.continue
   })
 
-  server.auth.default(entraStrategy)
+  // Every page needs the Admin role, unless its route says otherwise
+  server.auth.default({
+    strategy: entraStrategy,
+    access: { scope: [roles.admin] }
+  })
 
   server.ext('onPreResponse', catchAll)
 

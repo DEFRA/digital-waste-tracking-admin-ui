@@ -1,6 +1,7 @@
 import { JSDOM } from 'jsdom'
 
 import { createServer } from '#/server/server.js'
+import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 const documentOf = (html) => new JSDOM(html).window.document
@@ -57,7 +58,8 @@ describe('Signing in with Entra ID', () => {
     oid: 'user-object-id',
     preferred_username: 'jo.bloggs@defra.gov.uk',
     email: 'jo.bloggs@example.com',
-    name: 'Jo Bloggs'
+    name: 'Jo Bloggs',
+    roles: ['Admin']
   }
 
   // The cookies a browser would send back, by name, latest first
@@ -153,7 +155,159 @@ describe('Signing in with Entra ID', () => {
     expect(credentials).toEqual({
       id: 'user-object-id',
       username: 'jo.bloggs@defra.gov.uk',
-      name: 'Jo Bloggs'
+      name: 'Jo Bloggs',
+      roles: ['Admin'],
+      scope: ['Admin']
+    })
+  })
+
+  describe('Roles', () => {
+    // Their claims, with only the roles given
+    const signInWith = async (roleClaims) => {
+      const { roles, ...withoutRoles } = claims
+      oidc.callback.mockResolvedValue({
+        claims: { ...withoutRoles, ...roleClaims }
+      })
+      await get('/login')
+      await get('/auth?code=a-code&state=a-state')
+    }
+
+    // Takes the roles out of the session, as one from before roles were kept
+    let stripRoles = false
+
+    beforeAll(() => {
+      server.ext('onPreAuth', (request, h) => {
+        const user = request.yar.get('signedInUser')
+        if (stripRoles && user) {
+          const { roles, ...before } = user
+          request.yar.set('signedInUser', before)
+        }
+        return h.continue
+      })
+    })
+
+    beforeEach(() => {
+      // The pages' backends, with nothing in them
+      vi.stubGlobal(
+        'fetch',
+        vi.fn().mockResolvedValue({
+          ok: true,
+          status: statusCodes.ok,
+          json: () => Promise.resolve([])
+        })
+      )
+    })
+
+    afterEach(() => {
+      config.set('entra.localRoles', [])
+      config.reset('accessEmail')
+      stripRoles = false
+      vi.unstubAllGlobals()
+    })
+
+    test('Should let someone with the admin role see every page', async () => {
+      await signInWith({ roles: ['Admin'] })
+
+      expect((await get('/')).statusCode).toEqual(statusCodes.ok)
+      expect((await get('/software-providers')).statusCode).toEqual(
+        statusCodes.ok
+      )
+      expect((await get('/reporting/waste-organisations')).statusCode).toEqual(
+        statusCodes.ok
+      )
+    })
+
+    test.each([
+      ['no roles', {}],
+      ['an empty list of roles', { roles: [] }],
+      ['only other roles', { roles: ['admin', 'ADMIN', 'reader'] }]
+    ])(
+      'Should show someone with %s the no access page on every page',
+      async (_, roleClaims) => {
+        await signInWith(roleClaims)
+
+        for (const page of [
+          '/',
+          '/software-providers',
+          '/software-providers/create',
+          '/reporting/waste-organisations'
+        ]) {
+          const { statusCode, result } = await get(page)
+          const document = documentOf(result)
+
+          expect(statusCode).toEqual(statusCodes.forbidden)
+          expect(document.title.trim()).toEqual(
+            'You do not have access to this service - Local - DWT admin portal'
+          )
+          expect(headingsOf(document)).toEqual([
+            'You do not have access to this service'
+          ])
+          expect([...document.querySelectorAll('main p')].map(textOf)).toEqual([
+            'If you think you should have access, email wastetracking_developers@defra.gov.uk.'
+          ])
+          // The address is the link, and the full stop after it isn't
+          const link = document.querySelector('main p a')
+          expect(textOf(link)).toEqual('wastetracking_developers@defra.gov.uk')
+          expect(link.getAttribute('href')).toEqual(
+            'mailto:wastetracking_developers@defra.gov.uk'
+          )
+          expect(link.classList.contains('govuk-link')).toBe(true)
+          expect(
+            document.querySelector('main button, main .govuk-button')
+          ).toBeNull()
+          expectSignedOutHeader(document)
+        }
+      }
+    )
+
+    test('Should give the address set in ACCESS_EMAIL', async () => {
+      config.set('accessEmail', 'admin-ui-access@defra.gov.uk')
+      await signInWith({})
+
+      const document = documentOf((await get('/')).result)
+      const link = document.querySelector('main p a')
+      expect(textOf(link)).toEqual('admin-ui-access@defra.gov.uk')
+      expect(link.getAttribute('href')).toEqual(
+        'mailto:admin-ui-access@defra.gov.uk'
+      )
+    })
+
+    test('Should show someone with the role the DWT admin portal page when they sign in', async () => {
+      await signInWith({ roles: ['Admin'] })
+
+      const document = documentOf((await get('/')).result)
+      expect(headingsOf(document)).toEqual(['DWT admin portal'])
+    })
+
+    test('Should send someone without the role to the page, not round sign in again', async () => {
+      await signInWith({})
+
+      const { statusCode, headers } = await get(
+        '/sign-in?redirectTo=%2Fsoftware-providers'
+      )
+      expect(statusCode).toEqual(statusCodes.found)
+      expect(headers.location).toEqual('/software-providers')
+    })
+
+    test('Should add the local roles, for floci-az, which gives none', async () => {
+      config.set('entra.localRoles', ['Admin'])
+      await signInWith({})
+
+      expect((await get('/software-providers')).statusCode).toEqual(
+        statusCodes.ok
+      )
+    })
+
+    test('Should ask someone signed in before roles were kept to sign in again', async () => {
+      await signInWith({ roles: ['Admin'] })
+      expect((await get('/')).statusCode).toEqual(statusCodes.ok)
+
+      // Their session, as it was before roles were kept
+      stripRoles = true
+      const { statusCode, headers } = await get('/')
+
+      expect(statusCode).toEqual(statusCodes.found)
+      expect(headers.location).toMatch(/^\/sign-in/)
     })
   })
 

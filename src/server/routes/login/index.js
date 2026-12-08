@@ -19,7 +19,13 @@ export const login = {
           method: 'GET',
           path: paths.signIn,
           // Knows if they're already signed in, without asking them to
-          options: { auth: { mode: 'try', strategy: entraStrategy } },
+          options: {
+            auth: {
+              mode: 'try',
+              strategy: entraStrategy,
+              access: { scope: false }
+            }
+          },
           ...signInPageController
         },
         {

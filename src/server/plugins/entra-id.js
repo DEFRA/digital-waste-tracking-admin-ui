@@ -35,13 +35,19 @@ export const entraId = {
         discoveryUri,
         useHttp,
         externalBaseUrl,
-        federatedCredentialAudience
+        federatedCredentialAudience,
+        localRoles
       } = config.get('entra')
 
       if (!clientId || !discoveryUri || !externalBaseUrl) {
         throw new Error(
           'ENTRA_CLIENT_ID, ENTRA_DISCOVERY_URI and APP_BASE_URL must be set'
         )
+      }
+
+      // Roles come from Entra ID everywhere but locally
+      if (localRoles.length > 0 && config.get('cdpEnvironment') !== 'local') {
+        throw new Error('ENTRA_LOCAL_ROLES can only be set locally')
       }
 
       const { password, secure } = config.get('session.cookie')
@@ -73,8 +79,11 @@ export const entraId = {
         authenticate(request, h) {
           const user = request.yar.get(signedInUserKey)
 
-          return user
-            ? h.authenticated({ credentials: user })
+          // Their roles as hapi's scope, which routes check (see server.js).
+          // A session from before roles were kept has none, so they sign in
+          // again to get them
+          return user?.roles
+            ? h.authenticated({ credentials: { ...user, scope: user.roles } })
             : h.unauthenticated(Boom.unauthorized())
         }
       }))

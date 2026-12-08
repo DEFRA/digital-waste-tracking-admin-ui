@@ -230,6 +230,19 @@ Who can sign in is set in Entra ID, not here: the admin UI lets in anyone Entra 
 it. Its Enterprise Application should have "Assignment required" on, with only the admin UI's
 group assigned.
 
+What they can do once signed in depends on their app roles, which Entra ID sends in the token's
+`roles` claim. Every page needs the Administrator role. Without it, every page shows "You do not
+have access to this service", with an email address to ask for access (`ACCESS_EMAIL`, which
+defaults to `wastetracking_developers@defra.gov.uk`). The role's value on the app registration
+must be exactly `Admin`, as it's case-sensitive, and the admin UI's group assigned to it on the
+Enterprise Application. Roles are read when someone signs in, so a change in Entra ID applies the
+next time they sign in.
+
+floci-az can't give its users roles, so locally `ENTRA_LOCAL_ROLES` gives everyone who signs in
+the roles listed (`Admin` in `compose.yml` and `.env.example`). This is for local use only. If it's
+set in a CDP environment, the admin UI refuses to start, so it can't give everyone the Admin role
+by mistake.
+
 On CDP, set `ENTRA_CLIENT_ID`, `ENTRA_DISCOVERY_URI`
 (`https://login.microsoftonline.com/<tenant ID>/v2.0/.well-known/openid-configuration`) and
 `APP_BASE_URL` for each environment. The app registration needs a redirect URI of
