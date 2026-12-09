@@ -28,17 +28,20 @@ describe('Who can see which pages', () => {
     server.table().map((route) => ({ path: route.path, access: access(route) }))
 
   test('Should only let anyone see the sign-in pages, assets and health check', () => {
-    const open = routes()
-      .filter((route) => route.access === 'anyone')
-      .map((route) => route.path)
+    const open = server
+      .table()
+      .filter((route) => access(route) === 'anyone')
+      .map((route) => `${route.method} ${route.path}`)
 
     expect(open.sort()).toEqual(
       [
-        '/favicon.ico',
-        '/health',
-        `/public/{param*}`,
-        paths.startSignIn,
-        paths.signInCallback
+        'get /favicon.ico',
+        'get /health',
+        'get /public/{param*}',
+        `get ${paths.startSignIn}`,
+        // Entra ID posts the code back, and floci-az redirects with it
+        `get ${paths.signInCallback}`,
+        `post ${paths.signInCallback}`
       ].sort()
     )
   })

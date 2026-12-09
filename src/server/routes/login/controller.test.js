@@ -62,7 +62,8 @@ describe('Signing in with Entra ID', () => {
     roles: ['Admin']
   }
 
-  // The cookies a browser would send back, by name, latest first
+  // The cookies a browser would send back, by name, latest first. A cookie
+  // set to expire is deleted, as a browser deletes it
   let jar
   const cookie = () =>
     Object.entries(jar)
@@ -70,9 +71,13 @@ describe('Signing in with Entra ID', () => {
       .join('; ')
   const keepCookies = (response) => {
     ;(response.headers['set-cookie'] ?? []).forEach((setCookie) => {
-      const [nameValue] = setCookie.split(';')
+      const [nameValue, ...attributes] = setCookie.split(';')
       const [name, ...value] = nameValue.split('=')
-      jar[name] = value.join('=')
+      if (attributes.some((attribute) => /^\s*Max-Age=0$/i.test(attribute))) {
+        delete jar[name]
+      } else {
+        jar[name] = value.join('=')
+      }
     })
     return response
   }
@@ -437,5 +442,146 @@ describe('Signing in with Entra ID', () => {
         ).toEqual(href)
       }
     )
+  })
+})
+
+describe('Signing in with Entra ID on CDP, where cookies are secure', () => {
+  let server
+  let oidc
+
+  // The cookies a browser holds, with whether it sends them on another site's
+  // form post, which only SameSite=None cookies go with
+  let jar
+  const keepCookies = (response) => {
+    ;(response.headers['set-cookie'] ?? []).forEach((setCookie) => {
+      const [nameValue, ...attributes] = setCookie.split(';')
+      const [name, ...value] = nameValue.split('=')
+      if (attributes.some((attribute) => /^\s*Max-Age=0$/i.test(attribute))) {
+        delete jar[name]
+      } else {
+        jar[name] = {
+          value: value.join('='),
+          crossSite: attributes.some((attribute) =>
+            /^\s*SameSite=None$/i.test(attribute)
+          )
+        }
+      }
+    })
+    return response
+  }
+  const cookie = (crossSiteOnly) =>
+    Object.entries(jar)
+      .filter(([, { crossSite }]) => crossSite || !crossSiteOnly)
+      .map(([name, { value }]) => `${name}=${value}`)
+      .join('; ')
+  const get = async (url) =>
+    keepCookies(
+      await server.inject({ method: 'GET', url, headers: { cookie: cookie() } })
+    )
+  // As Entra ID's page sends them back: a form post from its own site, with
+  // no anti-CSRF token
+  const postFromEntra = async (payload) =>
+    keepCookies(
+      await server.inject({
+        method: 'POST',
+        url: '/auth',
+        headers: {
+          cookie: cookie(true),
+          'content-type': 'application/x-www-form-urlencoded'
+        },
+        payload: new URLSearchParams(payload).toString()
+      })
+    )
+
+  beforeAll(async () => {
+    config.set('session.cookie.secure', true)
+    server = await createServer()
+    await server.initialize()
+    oidc = server.plugins['hapi-auth-oidc'].oidc
+  })
+
+  afterAll(async () => {
+    await server.stop({ timeout: 0 })
+    config.reset('session.cookie.secure')
+  })
+
+  beforeEach(() => {
+    jar = {}
+    vi.spyOn(oidc, 'login').mockImplementation((_request, h) =>
+      h.redirect('https://entra.example/authorize').takeover()
+    )
+    vi.spyOn(oidc, 'callback').mockResolvedValue({
+      claims: { oid: 'user-object-id', name: 'Jo Bloggs', roles: ['Admin'] }
+    })
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  test("Should sign them in when Entra ID posts them back, and take them to where they were going, without the session's cookie", async () => {
+    await get('/login?redirectTo=%2Fsoftware-providers%2Fcreate')
+
+    const { statusCode, headers } = await postFromEntra({
+      code: 'a-code',
+      state: 'a-state'
+    })
+
+    expect(statusCode).toEqual(statusCodes.found)
+    expect(headers.location).toEqual('/software-providers/create')
+
+    const home = await get('/')
+    expect(home.statusCode).toEqual(statusCodes.ok)
+  })
+
+  test('Should show the error page, still going on to where they were going, when the post back fails', async () => {
+    oidc.callback.mockRejectedValue(new Error('state mismatch'))
+
+    await get('/login?redirectTo=%2Fsoftware-providers')
+    const { statusCode, result } = await postFromEntra({
+      error: 'access_denied',
+      state: 'a-state'
+    })
+
+    expect(statusCode).toEqual(statusCodes.forbidden)
+    expect(
+      documentOf(result)
+        .querySelector('[data-testid="try-signing-in-again-button"]')
+        .getAttribute('href')
+    ).toEqual('/login?redirectTo=%2Fsoftware-providers')
+  })
+
+  test("Should keep where they were going in a cookie that comes back on Entra ID's post, and only to it", async () => {
+    const { headers } = await get('/login?redirectTo=%2Fsoftware-providers')
+
+    const setCookie = headers['set-cookie'].find((value) =>
+      value.startsWith('sign-in-redirect=')
+    )
+    expect(setCookie).toMatch(/; Secure/)
+    expect(setCookie).toMatch(/; HttpOnly/)
+    expect(setCookie).toMatch(/; SameSite=None/)
+    expect(setCookie).toMatch(/; Path=\/auth/)
+  })
+
+  test("Should keep the sign-in's own cookie where Entra ID's post brings it back", () => {
+    const { isSecure, isSameSite } = server.states.cookies['hapi-auth-oidc']
+
+    expect(isSecure).toBe(true)
+    expect(isSameSite).toEqual('None')
+  })
+})
+
+describe('Signing in locally, where cookies are not secure', () => {
+  test('Should use Lax cookies, which floci-az sends back with its redirect, as browsers refuse SameSite=None without Secure', async () => {
+    const server = await createServer()
+    await server.initialize()
+
+    expect(server.states.cookies['hapi-auth-oidc'].isSameSite).toEqual('Lax')
+    expect(server.states.cookies['sign-in-redirect']).toMatchObject({
+      isSecure: false,
+      isSameSite: 'Lax'
+    })
+
+    await server.stop({ timeout: 0 })
   })
 })
