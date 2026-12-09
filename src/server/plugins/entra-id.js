@@ -13,20 +13,25 @@ export const entraStrategy = 'entra'
 // Who's signed in, in the session (yar, kept server-side)
 export const signedInUserKey = 'signedInUser'
 
+const signInCookieTtlMs = 30 * 60 * 1000
+
 /**
  * Settings for the cookies that carry a sign-in from Entra ID's page back to
  * ours. Entra ID sends the user back with a cross-site form post, which
  * browsers only send `SameSite=None` cookies with, and those must be secure.
- * Locally the cookies aren't secure, and floci-az sends the user back with a
- * redirect from the same site instead, which `Lax` cookies come back on
- * @returns {{ isSecure: boolean, isHttpOnly: true, isSameSite: 'None' | 'Lax' }} The cookie settings
+ * They're only sent to the callback, and last long enough to sign in. Locally
+ * the cookies aren't secure, and floci-az sends the user back with a redirect,
+ * which as a top-level GET brings `Lax` cookies back too
+ * @returns {{ isSecure: boolean, isHttpOnly: true, isSameSite: 'None' | 'Lax', path: string, ttl: number }} The cookie settings
  */
 export function signInCookieOptions() {
   const secure = config.get('session.cookie.secure')
   return {
     isSecure: secure,
     isHttpOnly: true,
-    isSameSite: secure ? 'None' : 'Lax'
+    isSameSite: secure ? 'None' : 'Lax',
+    path: paths.signInCallback,
+    ttl: signInCookieTtlMs
   }
 }
 

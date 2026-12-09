@@ -3,8 +3,51 @@ import { JSDOM } from 'jsdom'
 import { createServer } from '#/server/server.js'
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { paths } from '#/server/common/constants/paths.js'
 
 const documentOf = (html) => new JSDOM(html).window.document
+
+/**
+ * The cookies a browser holds, with whether it sends them on another site's
+ * form post, which only SameSite=None cookies go with. A cookie set to expire
+ * is deleted, as a browser deletes it
+ */
+function cookieJar() {
+  const cookies = {}
+  return {
+    get: (name) => cookies[name],
+    /** @param {Record<string, string>} values - Cookies to hold, and no others */
+    replaceWith(values) {
+      Object.keys(cookies).forEach((name) => delete cookies[name])
+      Object.entries(values).forEach(([name, value]) => {
+        cookies[name] = { value, crossSite: false }
+      })
+    },
+    keep(response) {
+      ;(response.headers['set-cookie'] ?? []).forEach((setCookie) => {
+        const [nameValue, ...attributes] = setCookie.split(';')
+        const [name, ...value] = nameValue.split('=')
+        if (attributes.some((attribute) => /^\s*Max-Age=0$/i.test(attribute))) {
+          delete cookies[name]
+        } else {
+          cookies[name] = {
+            value: value.join('='),
+            crossSite: attributes.some((attribute) =>
+              /^\s*SameSite=None$/i.test(attribute)
+            )
+          }
+        }
+      })
+      return response
+    },
+    /** @param {boolean} [crossSiteOnly] - Only those sent on another site's form post */
+    header: (crossSiteOnly = false) =>
+      Object.entries(cookies)
+        .filter(([, { crossSite }]) => crossSite || !crossSiteOnly)
+        .map(([name, { value }]) => `${name}=${value}`)
+        .join('; ')
+  }
+}
 const textOf = (element) => element.textContent.replace(/\s+/g, ' ').trim()
 const headingsOf = (document) =>
   [...document.querySelectorAll('main h1')].map(textOf)
@@ -62,28 +105,14 @@ describe('Signing in with Entra ID', () => {
     roles: ['Admin']
   }
 
-  // The cookies a browser would send back, by name, latest first. A cookie
-  // set to expire is deleted, as a browser deletes it
   let jar
-  const cookie = () =>
-    Object.entries(jar)
-      .map(([name, value]) => `${name}=${value}`)
-      .join('; ')
-  const keepCookies = (response) => {
-    ;(response.headers['set-cookie'] ?? []).forEach((setCookie) => {
-      const [nameValue, ...attributes] = setCookie.split(';')
-      const [name, ...value] = nameValue.split('=')
-      if (attributes.some((attribute) => /^\s*Max-Age=0$/i.test(attribute))) {
-        delete jar[name]
-      } else {
-        jar[name] = value.join('=')
-      }
-    })
-    return response
-  }
   const get = async (url) =>
-    keepCookies(
-      await server.inject({ method: 'GET', url, headers: { cookie: cookie() } })
+    jar.keep(
+      await server.inject({
+        method: 'GET',
+        url,
+        headers: { cookie: jar.header() }
+      })
     )
 
   beforeAll(async () => {
@@ -97,7 +126,7 @@ describe('Signing in with Entra ID', () => {
   })
 
   beforeEach(() => {
-    jar = {}
+    jar = cookieJar()
     vi.spyOn(oidc, 'login').mockImplementation((_request, h) =>
       h.redirect('https://entra.example/authorize').takeover()
     )
@@ -318,13 +347,15 @@ describe('Signing in with Entra ID', () => {
 
   test('Should start a new session when they sign in, so the one before stays signed out', async () => {
     await get('/login')
-    const before = jar.session
+    await get('/auth?code=a-code&state=a-state')
+    const before = jar.get('session').value
 
+    await get('/login')
     await get('/auth?code=a-code&state=a-state')
     expect((await get('/')).statusCode).toEqual(statusCodes.ok)
 
-    // As someone holding the cookie from before signing in would
-    jar = { session: before }
+    // As someone holding the cookie from before signing in again would
+    jar.replaceWith({ session: before })
     const { headers } = await get('/')
     expect(headers.location).toMatch(/^\/sign-in/)
   })
@@ -449,44 +480,24 @@ describe('Signing in with Entra ID on CDP, where cookies are secure', () => {
   let server
   let oidc
 
-  // The cookies a browser holds, with whether it sends them on another site's
-  // form post, which only SameSite=None cookies go with
   let jar
-  const keepCookies = (response) => {
-    ;(response.headers['set-cookie'] ?? []).forEach((setCookie) => {
-      const [nameValue, ...attributes] = setCookie.split(';')
-      const [name, ...value] = nameValue.split('=')
-      if (attributes.some((attribute) => /^\s*Max-Age=0$/i.test(attribute))) {
-        delete jar[name]
-      } else {
-        jar[name] = {
-          value: value.join('='),
-          crossSite: attributes.some((attribute) =>
-            /^\s*SameSite=None$/i.test(attribute)
-          )
-        }
-      }
-    })
-    return response
-  }
-  const cookie = (crossSiteOnly) =>
-    Object.entries(jar)
-      .filter(([, { crossSite }]) => crossSite || !crossSiteOnly)
-      .map(([name, { value }]) => `${name}=${value}`)
-      .join('; ')
   const get = async (url) =>
-    keepCookies(
-      await server.inject({ method: 'GET', url, headers: { cookie: cookie() } })
+    jar.keep(
+      await server.inject({
+        method: 'GET',
+        url,
+        headers: { cookie: jar.header() }
+      })
     )
   // As Entra ID's page sends them back: a form post from its own site, with
   // no anti-CSRF token
   const postFromEntra = async (payload) =>
-    keepCookies(
+    jar.keep(
       await server.inject({
         method: 'POST',
-        url: '/auth',
+        url: paths.signInCallback,
         headers: {
-          cookie: cookie(true),
+          cookie: jar.header(true),
           'content-type': 'application/x-www-form-urlencoded'
         },
         payload: new URLSearchParams(payload).toString()
@@ -506,7 +517,7 @@ describe('Signing in with Entra ID on CDP, where cookies are secure', () => {
   })
 
   beforeEach(() => {
-    jar = {}
+    jar = cookieJar()
     vi.spyOn(oidc, 'login').mockImplementation((_request, h) =>
       h.redirect('https://entra.example/authorize').takeover()
     )
@@ -561,13 +572,16 @@ describe('Signing in with Entra ID on CDP, where cookies are secure', () => {
     expect(setCookie).toMatch(/; HttpOnly/)
     expect(setCookie).toMatch(/; SameSite=None/)
     expect(setCookie).toMatch(/; Path=\/auth/)
+    expect(setCookie).toMatch(/; Max-Age=1800/)
   })
 
-  test("Should keep the sign-in's own cookie where Entra ID's post brings it back", () => {
-    const { isSecure, isSameSite } = server.states.cookies['hapi-auth-oidc']
-
-    expect(isSecure).toBe(true)
-    expect(isSameSite).toEqual('None')
+  test("Should keep the sign-in's own cookie where Entra ID's post brings it back, and only to it", () => {
+    expect(server.states.cookies['hapi-auth-oidc']).toMatchObject({
+      isSecure: true,
+      isSameSite: 'None',
+      path: paths.signInCallback,
+      ttl: 30 * 60 * 1000
+    })
   })
 })
 

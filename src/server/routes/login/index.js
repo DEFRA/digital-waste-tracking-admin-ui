@@ -1,14 +1,15 @@
 import {
   signInCallbackController,
   signInController,
-  signInPageController
+  signInPageController,
+  signInRedirectCookie
 } from './controller.js'
+import { config } from '#/config/config.js'
 import { paths } from '#/server/common/constants/paths.js'
 import {
   entraStrategy,
   signInCookieOptions
 } from '#/server/plugins/entra-id.js'
-import { signInRedirectCookie } from './controller.js'
 
 /**
  * Sets up the routes used to sign in with Entra ID.
@@ -22,9 +23,9 @@ export const login = {
       // Entra ID's form post back to us doesn't bring the session cookie
       server.state(signInRedirectCookie, {
         ...signInCookieOptions(),
-        encoding: 'base64json',
-        path: paths.signInCallback,
-        ttl: 30 * 60 * 1000,
+        // Sealed, so it can only hold a path we put there
+        encoding: 'iron',
+        password: config.get('session.cookie.password'),
         // One that can't be read is ignored, so sign-in goes to the home page
         // rather than failing
         ignoreErrors: true,
