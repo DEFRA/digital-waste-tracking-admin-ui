@@ -13,7 +13,8 @@ export const entraStrategy = 'entra'
 // Who's signed in, in the session (yar, kept server-side)
 export const signedInUserKey = 'signedInUser'
 
-const signInCookieTtlMs = 30 * 60 * 1000
+// Half an hour, long enough to sign in
+const signInCookieTtlMs = 1800000
 
 /**
  * Settings for the cookies that carry a sign-in from Entra ID's page back to
