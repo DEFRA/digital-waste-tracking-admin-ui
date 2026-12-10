@@ -13,6 +13,29 @@ export const entraStrategy = 'entra'
 // Who's signed in, in the session (yar, kept server-side)
 export const signedInUserKey = 'signedInUser'
 
+// Half an hour, long enough to sign in
+const signInCookieTtlMs = 1800000
+
+/**
+ * Settings for the cookies that carry a sign-in from Entra ID's page back to
+ * ours. Entra ID sends the user back with a cross-site form post, which
+ * browsers only send `SameSite=None` cookies with, and those must be secure.
+ * They're only sent to the callback, and last long enough to sign in. Locally
+ * the cookies aren't secure, and floci-az sends the user back with a redirect,
+ * which as a top-level GET brings `Lax` cookies back too
+ * @returns {{ isSecure: boolean, isHttpOnly: true, isSameSite: 'None' | 'Lax', path: string, ttl: number }} The cookie settings
+ */
+export function signInCookieOptions() {
+  const secure = config.get('session.cookie.secure')
+  return {
+    isSecure: secure,
+    isHttpOnly: true,
+    isSameSite: secure ? 'None' : 'Lax',
+    path: paths.signInCallback,
+    ttl: signInCookieTtlMs
+  }
+}
+
 /**
  * Signs users in with Microsoft Entra ID, using CDP's `@defra/hapi-auth-oidc`.
  *
@@ -50,7 +73,7 @@ export const entraId = {
         throw new Error('ENTRA_LOCAL_ROLES can only be set locally')
       }
 
-      const { password, secure } = config.get('session.cookie')
+      const { password } = config.get('session.cookie')
 
       await server.register({
         plugin: hapiAuthOidcPlugin,
@@ -62,16 +85,17 @@ export const entraId = {
             externalBaseUrl,
             loginCallbackUri: paths.signInCallback,
             scope: 'openid profile email',
-            // Entra ID sends the user back with a redirect rather than a form
-            // post, so the Lax session cookie comes back with them
-            responseMode: 'query',
+            // Entra ID sends the code back in a form post, not the address.
+            // Its codes are long, and an address over CDP's WAF limit (2,048
+            // characters) is refused before it reaches us
+            responseMode: 'form_post',
             authProvider: new WebIdentityTokenProvider({
               audience: [federatedCredentialAudience],
               stsClient: createStsClient()
             })
           },
           // Holds the sign-in's PKCE verifier and state until the callback
-          cookieOptions: { password, isSecure: secure, isSameSite: 'Lax' }
+          cookieOptions: { password, ...signInCookieOptions() }
         }
       })
 

@@ -1,10 +1,15 @@
 import {
   signInCallbackController,
   signInController,
-  signInPageController
+  signInPageController,
+  signInRedirectCookie
 } from './controller.js'
+import { config } from '#/config/config.js'
 import { paths } from '#/server/common/constants/paths.js'
-import { entraStrategy } from '#/server/plugins/entra-id.js'
+import {
+  entraStrategy,
+  signInCookieOptions
+} from '#/server/plugins/entra-id.js'
 
 /**
  * Sets up the routes used to sign in with Entra ID.
@@ -14,6 +19,19 @@ export const login = {
   plugin: {
     name: 'login',
     register(server) {
+      // Where the user was going, while they sign in. Not in the session, as
+      // Entra ID's form post back to us doesn't bring the session cookie
+      server.state(signInRedirectCookie, {
+        ...signInCookieOptions(),
+        // Sealed, so it can only hold a path we put there
+        encoding: 'iron',
+        password: config.get('session.cookie.password'),
+        // One that can't be read is ignored, so sign-in goes to the home page
+        // rather than failing
+        ignoreErrors: true,
+        clearInvalid: true
+      })
+
       server.route([
         {
           method: 'GET',
@@ -35,9 +53,13 @@ export const login = {
           ...signInController
         },
         {
-          method: 'GET',
+          // Entra ID posts the code back. floci-az, locally, redirects with it
+          // in the address instead
+          method: ['GET', 'POST'],
           path: paths.signInCallback,
-          options: { auth: false },
+          // Entra ID's post can't carry our anti-CSRF token. The sign-in's
+          // own state check does that job here
+          options: { auth: false, plugins: { crumb: false } },
           ...signInCallbackController
         }
       ])

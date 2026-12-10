@@ -4,8 +4,8 @@ import { signedInUserKey } from '#/server/plugins/entra-id.js'
 import { safeRedirectPath } from '#/server/common/helpers/safe-redirect-path.js'
 import { config } from '#/config/config.js'
 
-// Where the user was going, kept in the session while they sign in
-const redirectToKey = 'signInRedirectTo'
+// Where the user was going, kept in a cookie while they sign in (see index.js)
+export const signInRedirectCookie = 'sign-in-redirect'
 
 /**
  * The path that starts signing in, then goes on to where the user was going.
@@ -45,9 +45,10 @@ export const signInPageController = {
  * @param {import('@hapi/hapi').Request} request - The request
  * @param {import('@hapi/hapi').ResponseToolkit} h - The response toolkit
  * @param {number} statusCode - The status to answer with
+ * @param {string} redirectTo - Where they were going
  * @returns {import('@hapi/hapi').ResponseObject} The error page
  */
-function signInFailed(request, h, statusCode) {
+function signInFailed(request, h, statusCode, redirectTo) {
   // Not signed in, even if they were before trying again
   request.yar.clear(signedInUserKey)
 
@@ -55,9 +56,7 @@ function signInFailed(request, h, statusCode) {
     .view('login/error', {
       pageTitle: 'There was a problem signing you in',
       signedOut: true,
-      startSignInPath: startSignInPath(
-        safeRedirectPath(request.yar.get(redirectToKey))
-      )
+      startSignInPath: startSignInPath(redirectTo)
     })
     .code(statusCode)
 }
@@ -67,15 +66,17 @@ function signInFailed(request, h, statusCode) {
  */
 export const signInController = {
   async handler(request, h) {
-    request.yar.set(redirectToKey, safeRedirectPath(request.query.redirectTo))
+    const redirectTo = safeRedirectPath(request.query.redirectTo)
 
     try {
-      return await request.login(h)
+      const response = await request.login(h)
+      h.state(signInRedirectCookie, { redirectTo })
+      return response
     } catch (err) {
       // Such as Entra ID being unreachable. Not a 401, which would send them
       // back to sign in, and round again
       request.logger.error({ err }, 'Could not start signing in with Entra ID')
-      return signInFailed(request, h, statusCodes.badGateway)
+      return signInFailed(request, h, statusCodes.badGateway, redirectTo)
     }
   }
 }
@@ -87,6 +88,11 @@ export const signInController = {
  */
 export const signInCallbackController = {
   async handler(request, h) {
+    const redirectTo = safeRedirectPath(
+      request.state[signInRedirectCookie]?.redirectTo
+    )
+    h.unstate(signInRedirectCookie)
+
     let claims
 
     try {
@@ -95,10 +101,8 @@ export const signInCallbackController = {
       // Such as cancelling at Entra ID. Not a 401, which would send them back
       // to sign in, and round again
       request.logger.warn({ err }, 'Signing in with Entra ID failed')
-      return signInFailed(request, h, statusCodes.forbidden)
+      return signInFailed(request, h, statusCodes.forbidden, redirectTo)
     }
-
-    const redirectTo = safeRedirectPath(request.yar.get(redirectToKey))
 
     // A new session, so one from before they signed in can't be reused
     request.yar.reset()
