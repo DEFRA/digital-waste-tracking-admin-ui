@@ -118,7 +118,7 @@ jobs:
           GRID_HOST: selenium-chrome
           GRID_PORT: 4444
         run: |
-          npm run test:grid:admin-ui
+          npm run test:grid:admin-ui-ci
           # PROXY_MODE must be off so ZAP does not start a new session. The grid run already
           # downloaded a local JSON report; this step checks that file.
           PROXY_MODE=off npm run test:zap
