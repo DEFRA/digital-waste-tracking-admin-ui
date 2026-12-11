@@ -284,7 +284,7 @@ docker compose exec -T mongodb mongosh waste-organisation-backend --quiet < ../d
 Then, in your fe-uat checkout:
 
 ```bash
-ENVIRONMENT=local ADMIN_UI_BASE_URL=http://digital-waste-tracking-admin-ui:3000 SERVICE_AUTH_PASSWORD=local-external-api DWT_CLIENT_SYNC_SERVICE_URL=http://localhost:3005 npm run test:grid:admin-ui-ci
+ENVIRONMENT=local ADMIN_UI_BASE_URL=http://digital-waste-tracking-admin-ui:3000 SERVICE_AUTH_PASSWORD=local-external-api DWT_CLIENT_SYNC_SERVICE_URL=http://localhost:3005 npm run test:grid:ci:admin-ui
 ```
 
 The browser reaches the admin UI by its service name, `digital-waste-tracking-admin-ui`, so `vite.config.js`
@@ -292,7 +292,7 @@ allows that host, and the session cookie isn't `Secure` outside production. floc
 in, as it does you.
 
 The pull request workflow also starts ZAP (`compose.zap.yml`) and sends that browser
-through it. It runs `npm run test:grid:admin-ui-ci`, which skips scenarios tagged
+through it. It runs `npm run test:grid:ci:admin-ui`, which skips scenarios tagged
 `@CI_INCOMPATIBLE`. After the scenarios it runs fe-uat's `npm run test:zap`, which
 fails the job when the saved report has a high-risk alert, and uploads `zap-report/`
 next to the Allure report. The test runner calls dwt-client-sync at
@@ -310,7 +310,7 @@ docker compose exec -T mongodb mongosh waste-organisation-backend --quiet < ../d
 Then, in your fe-uat checkout:
 
 ```bash
-ENVIRONMENT=local ADMIN_UI_BASE_URL=http://digital-waste-tracking-admin-ui:3000 SERVICE_AUTH_PASSWORD=local-external-api DWT_CLIENT_SYNC_SERVICE_URL=http://dwt-client-sync:3001 HTTP_PROXY=http://127.0.0.1:8080 PROXY_MODE=zap GRID_HOST=selenium-chrome npm run test:grid:admin-ui-ci
+ENVIRONMENT=local ADMIN_UI_BASE_URL=http://digital-waste-tracking-admin-ui:3000 SERVICE_AUTH_PASSWORD=local-external-api DWT_CLIENT_SYNC_SERVICE_URL=http://dwt-client-sync:3001 HTTP_PROXY=http://127.0.0.1:8080 PROXY_MODE=zap GRID_HOST=selenium-chrome npm run test:grid:ci:admin-ui
 PROXY_MODE=off npm run test:zap
 ```
 
