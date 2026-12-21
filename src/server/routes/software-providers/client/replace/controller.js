@@ -60,12 +60,12 @@ export const replaceClientCredentialsController = {
  * have worked.
  * @param {import('@hapi/hapi').Request} request - The request
  * @param {import('@hapi/hapi').ResponseToolkit} h - The response toolkit
- * @param {{ clientId: string, clientName: string }} client - The client
+ * @param {string} clientId - The client's id, from the request
+ * @param {string} clientName - Its name
  * @param {Error & { outcome?: string }} err - Why it failed
  * @returns {import('@hapi/hapi').ResponseObject} Back to the client
  */
-function replaceFailed(request, h, client, err) {
-  const { clientId, clientName } = client
+function replaceFailed(request, h, clientId, clientName, err) {
   const errorOutcome = err.outcome ?? 'unknown'
   auditWriteAction(request, {
     action: replaceAction,
@@ -124,7 +124,7 @@ export function replaceClientCredentialsSubmitController(store) {
           clientSyncActor(request)
         )
       } catch (err) {
-        return replaceFailed(request, h, client, err)
+        return replaceFailed(request, h, clientId, client.clientName, err)
       }
 
       // Replaced since it was looked up, as by someone else
