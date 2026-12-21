@@ -2,6 +2,7 @@ import { withTraceId } from '@defra/hapi-tracing'
 
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { actorHeader } from '#/server/common/helpers/client-sync-actor.js'
 import { clientSyncAuthHeader } from '#/server/common/helpers/client-sync-auth-header.js'
 import { outcomeOf } from '#/server/common/helpers/client-sync-outcome.js'
 
@@ -32,10 +33,12 @@ export class CreateClientCredentialsError extends Error {
  * The response holds the client secret, which is only available now, so it's
  * never logged, including when the request fails.
  * @param {string} clientName - The new client's name
+ * @param {import('#/server/common/helpers/client-sync-actor.js').ClientSyncActor} [actor]
+ * - The signed-in user, for Client Sync's audit events
  * @returns {Promise<{isDuplicate: true} | {isDuplicate: false, credentials: {clientId: string, clientName: string, clientSecret: string}}>}
  * The new credentials, or isDuplicate when a client with the name already exists
  */
-export async function createClientCredentials(clientName) {
+export async function createClientCredentials(clientName, actor) {
   const tenantServiceName = config.get('clientCredentials.tenantServiceName')
   const url = new URL(
     `/clients/${encodeURIComponent(tenantServiceName)}`,
@@ -58,7 +61,8 @@ export async function createClientCredentials(clientName) {
 
   const headers = withTraceId(config.get('tracing.header'), {
     'Content-Type': 'application/json',
-    Authorization: authorization
+    Authorization: authorization,
+    ...actorHeader(actor)
   })
 
   // Built first, so only fetch's errors are caught: once it's called, the

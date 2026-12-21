@@ -7,6 +7,7 @@ import { auditWriteAction } from '#/server/common/helpers/audit-write-action.js'
 import { deleteClient } from '#/server/common/helpers/delete-client.js'
 import { environmentName } from '#/server/common/helpers/environment.js'
 import { getClient } from '#/server/common/helpers/get-client.js'
+import { clientSyncActor } from '#/server/common/helpers/client-sync-actor.js'
 
 const deleteAction = 'deleted software provider'
 
@@ -55,7 +56,7 @@ export const deleteSoftwareProviderSubmitController = {
 
     let result
     try {
-      result = await deleteClient(clientId)
+      result = await deleteClient(clientId, clientSyncActor(request))
     } catch (err) {
       // Any other error is recorded as unknown, to be safe
       const outcome = err.outcome ?? 'unknown'

@@ -7,6 +7,7 @@ import { flashKeys } from '#/server/common/constants/flash-keys.js'
 import { getClient } from '#/server/common/helpers/get-client.js'
 import { removeClientCredential } from '#/server/common/helpers/remove-client-credential.js'
 import { securityTeamEmail } from '#/server/common/helpers/security-team-email.js'
+import { clientSyncActor } from '#/server/common/helpers/client-sync-actor.js'
 
 const removeAction = 'removed old client secret'
 
@@ -98,7 +99,7 @@ export const removeClientCredentialsSubmitController = {
 
     let removal
     try {
-      removal = await removeClientCredential(clientId)
+      removal = await removeClientCredential(clientId, clientSyncActor(request))
     } catch (err) {
       const outcome = err.outcome ?? 'unknown'
       auditWriteAction(request, {

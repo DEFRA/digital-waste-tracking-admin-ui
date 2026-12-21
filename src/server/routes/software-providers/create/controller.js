@@ -6,6 +6,7 @@ import { createClientCredentials } from '#/server/common/helpers/create-client-c
 import { environmentName } from '#/server/common/helpers/environment.js'
 import { validateData } from '#/server/common/helpers/validate-data.js'
 import { createClientCredentialsSchema } from './schema.js'
+import { clientSyncActor } from '#/server/common/helpers/client-sync-actor.js'
 
 const createAction = 'created new credentials'
 
@@ -62,7 +63,10 @@ export function createClientCredentialsSubmitController(store) {
 
       let result
       try {
-        result = await createClientCredentials(clientName)
+        result = await createClientCredentials(
+          clientName,
+          clientSyncActor(request)
+        )
       } catch (err) {
         // Any other error is recorded as unknown, to be safe
         const outcome = err.outcome ?? 'unknown'
