@@ -35,7 +35,7 @@ const MAX_USER_AGENT_LENGTH = 1024
 export function clientSyncActor(request) {
   const { username, name, roles } = request.auth?.credentials ?? {}
 
-  const id = username ? String(username) : ''
+  const id = typeof username === 'string' ? username : ''
 
   if (!id || id.length > MAX_ID_LENGTH) {
     return undefined
@@ -44,11 +44,14 @@ export function clientSyncActor(request) {
   return {
     id,
     // An audit trail reads better with the username than with no name
-    name: String(name || id).slice(0, MAX_NAME_LENGTH),
+    name: (typeof name === 'string' && name ? name : id).slice(
+      0,
+      MAX_NAME_LENGTH
+    ),
     roles: (Array.isArray(roles) ? roles : [])
-      .filter(Boolean)
+      .filter((role) => typeof role === 'string' && role)
       .slice(0, MAX_ROLES)
-      .map((role) => String(role).slice(0, MAX_ROLE_LENGTH)),
+      .map((role) => role.slice(0, MAX_ROLE_LENGTH)),
     userAgent:
       request.headers?.['user-agent']?.slice(0, MAX_USER_AGENT_LENGTH) ?? null
   }
