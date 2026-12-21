@@ -144,22 +144,68 @@ describe('Telling Client Sync who the user is', () => {
     }
   )
 
-  // Only changes are audited, so nothing else needs to say who the user is
+  // Only changes and views are audited, so reading what to show doesn't need
+  // to say who the user is
   test.each([
     { name: 'listing providers', url: '/software-providers' },
     { name: 'viewing a provider', url: provider },
     { name: 'confirming a replace', url: `${provider}/replace` },
     { name: 'confirming a removal', url: `${provider}/remove` },
     { name: 'confirming a delete', url: `${provider}/delete` }
-  ])('Should not name the user when $name', async ({ url }) => {
+  ])('Should not name the user when reading for $name', async ({ url }) => {
     clientSyncHas(twoSecrets)
 
     await server.inject({ method: 'GET', url, auth })
 
-    const calls = clientSyncCalls()
-    expect(calls.length).toBeGreaterThan(0)
-    for (const [, options] of calls) {
+    const reads = clientSyncCalls().filter(
+      ([, options]) => options.method === 'GET'
+    )
+    expect(reads.length).toBeGreaterThan(0)
+    for (const [, options] of reads) {
       expect(options.headers).not.toHaveProperty('x-dwt-actor')
     }
+  })
+
+  test('Should record that the signed-in user viewed a provider', async () => {
+    clientSyncHas(twoSecrets)
+
+    await server.inject({
+      method: 'GET',
+      url: provider,
+      auth,
+      headers: { 'user-agent': userAgent }
+    })
+
+    const views = clientSyncCalls().filter(
+      ([url, options]) =>
+        `${options.method} ${new URL(url).pathname}` ===
+        `POST ${pool}/${clientId}/viewed`
+    )
+    expect(views).toHaveLength(1)
+    expect(
+      JSON.parse(
+        Buffer.from(views[0][1].headers['x-dwt-actor'], 'base64url').toString()
+      )
+    ).toStrictEqual({
+      id: 'jo.bloggs@defra.onmicrosoft.com',
+      name: 'Jo Bloggs',
+      roles: auth.credentials.roles,
+      userAgent
+    })
+  })
+
+  test.each([
+    { name: 'listing providers', url: '/software-providers' },
+    { name: 'confirming a replace', url: `${provider}/replace` },
+    { name: 'confirming a removal', url: `${provider}/remove` },
+    { name: 'confirming a delete', url: `${provider}/delete` }
+  ])('Should not record a view when $name', async ({ url }) => {
+    clientSyncHas(twoSecrets)
+
+    await server.inject({ method: 'GET', url, auth })
+
+    expect(
+      clientSyncCalls().filter(([, options]) => options.method === 'POST')
+    ).toHaveLength(0)
   })
 })
