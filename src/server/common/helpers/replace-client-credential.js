@@ -5,6 +5,7 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { actorHeader } from '#/server/common/helpers/client-sync-actor.js'
 import { clientSyncAuthHeader } from '#/server/common/helpers/client-sync-auth-header.js'
 import { outcomeOf } from '#/server/common/helpers/client-sync-outcome.js'
+import { secretIdOf } from '#/server/common/helpers/record-view.js'
 
 // Client Sync allows CDP up to 120 seconds, as CDP's docs advise. Giving up
 // sooner leaves the outcome unknown, so a retry could replace twice
@@ -37,7 +38,7 @@ export class ReplaceClientCredentialError extends Error {
  * @param {string} clientId - The client whose secret to replace
  * @param {import('#/server/common/helpers/client-sync-actor.js').ClientSyncActor} [actor]
  * - The signed-in user, for Client Sync's audit events
- * @returns {Promise<{isNotFound: boolean, isConflict?: boolean, credentials?: {clientId: string, clientSecret: string}}>}
+ * @returns {Promise<{isNotFound: boolean, isConflict?: boolean, credentials?: {clientId: string, clientSecret: string, secretId: string | null}}>}
  * isNotFound when Client Sync doesn't have the client, as when it's since been
  * deleted, and isConflict when it can't replace this client's secret
  */
@@ -143,7 +144,7 @@ async function bodyOf(response) {
 /**
  * @param {object} [body] - The body of a failed replace
  * @param {string} clientId - The client the secret should be for
- * @returns {{clientId: string, clientSecret: string} | undefined} The new
+ * @returns {{clientId: string, clientSecret: string, secretId: string | null} | undefined} The new
  * secret, or undefined when the body doesn't have one for this client
  */
 function credentialsOf(body, clientId) {
@@ -158,5 +159,5 @@ function credentialsOf(body, clientId) {
     return undefined
   }
 
-  return { clientId, clientSecret }
+  return { clientId, clientSecret, secretId: secretIdOf(body) }
 }

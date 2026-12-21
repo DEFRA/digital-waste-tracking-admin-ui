@@ -5,6 +5,7 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { actorHeader } from '#/server/common/helpers/client-sync-actor.js'
 import { clientSyncAuthHeader } from '#/server/common/helpers/client-sync-auth-header.js'
 import { outcomeOf } from '#/server/common/helpers/client-sync-outcome.js'
+import { secretIdOf } from '#/server/common/helpers/record-view.js'
 
 // Client Sync allows CDP up to 120 seconds, as CDP's docs advise. Giving up
 // sooner leaves the outcome unknown, so a retry could rotate twice
@@ -33,7 +34,7 @@ export class RotateClientCredentialError extends Error {
  * @param {string} clientId - The client whose secret to rotate
  * @param {import('#/server/common/helpers/client-sync-actor.js').ClientSyncActor} [actor]
  * - The signed-in user, for Client Sync's audit events
- * @returns {Promise<{isNotFound: boolean, credentials?: {clientId: string, clientName: string, clientSecret: string}}>}
+ * @returns {Promise<{isNotFound: boolean, credentials?: {clientId: string, clientName: string, clientSecret: string, secretId: string | null}}>}
  * isNotFound when Client Sync doesn't have the client, as when it's since been deleted
  */
 export async function rotateClientCredential(clientId, actor) {
@@ -117,6 +118,6 @@ export async function rotateClientCredential(clientId, actor) {
 
   return {
     isNotFound: false,
-    credentials: { clientId, clientSecret }
+    credentials: { clientId, clientSecret, secretId: secretIdOf(body) }
   }
 }

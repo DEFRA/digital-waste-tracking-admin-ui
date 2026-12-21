@@ -14,6 +14,7 @@ const expiresInMs = 5 * 60 * 1000
  * @property {string} clientId - The client's ID
  * @property {string} clientName - The client's name
  * @property {string} clientSecret - The new secret, which isn't kept here after it's shown
+ * @property {string | null} [secretId] - The new secret's id, to say which was shown
  * @property {string} generatedOn - When they were generated, as an ISO 8601 string
  * @property {boolean} [isPartialReplace] - Set when replacing a secret whose old one may still work
  */

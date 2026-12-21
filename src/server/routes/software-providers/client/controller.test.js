@@ -27,6 +27,9 @@ async function getPage(server) {
   return { statusCode, document: new JSDOM(result).window.document }
 }
 
+// Long enough for a view recorded after the page is sent to have been sent
+const afterRecording = () => new Promise((resolve) => setTimeout(resolve, 20))
+
 function tableRows(document) {
   return [...document.querySelectorAll('tbody tr')].map((row) =>
     [...row.querySelectorAll('td')].map((cell) => cell.textContent.trim())
@@ -54,6 +57,13 @@ describe('#softwareProviderController', () => {
   afterEach(() => {
     vi.unstubAllGlobals()
   })
+
+  const views = () =>
+    fetchMock.mock.calls.filter(
+      ([url, options]) =>
+        options?.method === 'POST' &&
+        String(url).endsWith(`/${clientId}/viewed`)
+    )
 
   afterAll(async () => {
     await server.stop({ timeout: 0 })
@@ -230,6 +240,35 @@ describe('#softwareProviderController', () => {
 
     expect(statusCode).toEqual(statusCodes.found)
     expect(headers.location).toEqual('/software-providers')
+    await afterRecording()
+    expect(views()).toHaveLength(0)
+  })
+
+  test('Should record each view of the page', async () => {
+    await getPage(server)
+    await getPage(server)
+
+    await vi.waitFor(() => expect(views()).toHaveLength(2))
+  })
+
+  test('Should still show the page when the view cannot be recorded', async () => {
+    fetchMock.mockImplementation((_url, options) =>
+      options.method === 'POST'
+        ? Promise.reject(new Error('Client Sync is down'))
+        : Promise.resolve({
+            ok: true,
+            status: statusCodes.ok,
+            json: () => Promise.resolve(clientCredentials)
+          })
+    )
+
+    const { statusCode, document } = await getPage(server)
+
+    expect(statusCode).toEqual(statusCodes.ok)
+    expect(getElementText(document, 'app-heading-title')).toContain(
+      'Skipflow_Test'
+    )
+    await vi.waitFor(() => expect(views()).toHaveLength(1))
   })
 
   test.each([

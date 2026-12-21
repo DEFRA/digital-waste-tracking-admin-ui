@@ -5,6 +5,7 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { actorHeader } from '#/server/common/helpers/client-sync-actor.js'
 import { clientSyncAuthHeader } from '#/server/common/helpers/client-sync-auth-header.js'
 import { outcomeOf } from '#/server/common/helpers/client-sync-outcome.js'
+import { secretIdOf } from '#/server/common/helpers/record-view.js'
 
 // Client Sync checks for a duplicate name, asks CDP to create the client and
 // saves it before replying. It allows CDP up to 120 seconds for each call, as
@@ -35,7 +36,7 @@ export class CreateClientCredentialsError extends Error {
  * @param {string} clientName - The new client's name
  * @param {import('#/server/common/helpers/client-sync-actor.js').ClientSyncActor} [actor]
  * - The signed-in user, for Client Sync's audit events
- * @returns {Promise<{isDuplicate: true} | {isDuplicate: false, credentials: {clientId: string, clientName: string, clientSecret: string}}>}
+ * @returns {Promise<{isDuplicate: true} | {isDuplicate: false, credentials: {clientId: string, clientName: string, clientSecret: string, secretId: string | null}}>}
  * The new credentials, or isDuplicate when a client with the name already exists
  */
 export async function createClientCredentials(clientName, actor) {
@@ -124,6 +125,11 @@ export async function createClientCredentials(clientName, actor) {
 
   return {
     isDuplicate: false,
-    credentials: { clientId, clientName, clientSecret }
+    credentials: {
+      clientId,
+      clientName,
+      clientSecret,
+      secretId: secretIdOf(body)
+    }
   }
 }

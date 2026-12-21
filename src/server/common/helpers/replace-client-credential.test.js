@@ -17,7 +17,8 @@ describe('#replaceClientCredential', () => {
   const replaced = {
     clientId,
     clientName: 'Kerbside_Collect_Test',
-    clientSecret: 'new-client-secret'
+    clientSecret: 'new-client-secret',
+    secretId: 'new-secret-id'
   }
 
   let fetchMock
@@ -52,7 +53,11 @@ describe('#replaceClientCredential', () => {
   test('Should replace the secret of the client of the configured service', async () => {
     await expect(replaceClientCredential(clientId)).resolves.toEqual({
       isNotFound: false,
-      credentials: { clientId, clientSecret: 'new-client-secret' }
+      credentials: {
+        clientId,
+        clientSecret: 'new-client-secret',
+        secretId: 'new-secret-id'
+      }
     })
 
     const [url, options] = fetchMock.mock.calls[0]
@@ -74,7 +79,11 @@ describe('#replaceClientCredential', () => {
 
     await expect(replaceClientCredential(clientId)).resolves.toEqual({
       isNotFound: false,
-      credentials: { clientId, clientSecret: 'new-client-secret' },
+      credentials: {
+        clientId,
+        clientSecret: 'new-client-secret',
+        secretId: 'new-secret-id'
+      },
       outcome: 'failure'
     })
   })

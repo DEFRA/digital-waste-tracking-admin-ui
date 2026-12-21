@@ -2,7 +2,10 @@ import { config } from '#/config/config.js'
 import Joi from 'joi'
 
 import { getClientCredentialsById } from '#/server/common/helpers/get-client-credentials.js'
-import { recordView, ViewOf } from '#/server/common/helpers/record-view.js'
+import {
+  recordViewOnceSent,
+  ViewOf
+} from '#/server/common/helpers/record-view.js'
 import { environmentName } from '#/server/common/helpers/environment.js'
 import { clientPath, paths } from '#/server/common/constants/paths.js'
 import { flashKeys } from '#/server/common/constants/flash-keys.js'
@@ -56,7 +59,7 @@ export const softwareProviderController = {
     const secretsEnabled = config.get('clientCredentials.createEnabled')
 
     // Every view, so it's known who has looked at a provider's details
-    await recordView(request, clientId, ViewOf.CLIENT)
+    recordViewOnceSent(request, clientId, ViewOf.CLIENT)
 
     return h.view('software-providers/client/index', {
       pageTitle: clientName,

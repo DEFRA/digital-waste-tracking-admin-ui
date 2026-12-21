@@ -176,15 +176,19 @@ describe('Telling Client Sync who the user is', () => {
       headers: { 'user-agent': userAgent }
     })
 
-    const views = clientSyncCalls().filter(
-      ([url, options]) =>
-        `${options.method} ${new URL(url).pathname}` ===
-        `POST ${pool}/${clientId}/viewed`
-    )
-    expect(views).toHaveLength(1)
+    const views = () =>
+      clientSyncCalls().filter(
+        ([url, options]) =>
+          `${options.method} ${new URL(url).pathname}` ===
+          `POST ${pool}/${clientId}/viewed`
+      )
+    await vi.waitFor(() => expect(views()).toHaveLength(1))
     expect(
       JSON.parse(
-        Buffer.from(views[0][1].headers['x-dwt-actor'], 'base64url').toString()
+        Buffer.from(
+          views()[0][1].headers['x-dwt-actor'],
+          'base64url'
+        ).toString()
       )
     ).toStrictEqual({
       id: 'jo.bloggs@defra.onmicrosoft.com',
@@ -203,6 +207,8 @@ describe('Telling Client Sync who the user is', () => {
     clientSyncHas(twoSecrets)
 
     await server.inject({ method: 'GET', url, auth })
+    // Long enough for a view recorded after the page is sent to have been sent
+    await new Promise((resolve) => setTimeout(resolve, 20))
 
     expect(
       clientSyncCalls().filter(([, options]) => options.method === 'POST')
