@@ -20,8 +20,7 @@ const auth = signedInAs()
 const created = {
   clientId: 'new-client-id',
   clientName: 'Waste_Technologies_Software',
-  clientSecret: 'new-client-secret',
-  secretId: 'new-secret-id'
+  clientSecret: 'new-client-secret'
 }
 
 // Long enough for a view recorded after the page is sent to have been sent
@@ -559,7 +558,7 @@ describe('Create new credentials', () => {
           String(url).endsWith(`/${created.clientId}/secret-viewed`)
       )
 
-    test('Should record which secret the user was shown, once', async () => {
+    test('Should record that the user was shown the new secret, once', async () => {
       const { response, cookie } = await createCredentials()
 
       await getCredentialsPage(cookie, response.headers.location)
@@ -567,11 +566,10 @@ describe('Create new credentials', () => {
       await afterRecording()
 
       expect(secretViews()).toHaveLength(1)
-      const [, { headers, body }] = secretViews()[0]
+      const [, { headers }] = secretViews()[0]
       expect(
         JSON.parse(Buffer.from(headers['x-dwt-actor'], 'base64url').toString())
       ).toMatchObject({ id: auth.credentials.username })
-      expect(JSON.parse(body)).toStrictEqual({ secretId: created.secretId })
     })
 
     test("Should not record a view of another user's new credentials", async () => {

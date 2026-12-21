@@ -14,11 +14,7 @@ vi.mock('@defra/hapi-auth-oidc', () => ({
 
 describe('#rotateClientCredential', () => {
   const clientId = '1234567890abcdef1234567890'
-  const rotated = {
-    clientId,
-    clientSecret: 'new-client-secret',
-    secretId: 'new-secret-id'
-  }
+  const rotated = { clientId, clientSecret: 'new-client-secret' }
 
   let fetchMock
 

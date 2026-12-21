@@ -16,8 +16,7 @@ describe('#createClientCredentials', () => {
   const created = {
     clientId: 'new-client-id',
     clientName: 'Waste_Technologies_Software',
-    clientSecret: 'new-client-secret',
-    secretId: 'new-secret-id'
+    clientSecret: 'new-client-secret'
   }
 
   let fetchMock

@@ -41,12 +41,7 @@ export function newClientCredentialsController(store) {
 
       request.yar.flash(flashKeys.newSecretClientId, credentials.clientId)
 
-      recordViewOnceSent(
-        request,
-        credentials.clientId,
-        ViewOf.SECRET,
-        credentials.secretId
-      )
+      recordViewOnceSent(request, credentials.clientId, ViewOf.SECRET)
 
       return h.view('software-providers/credentials/index', {
         pageTitle: 'Copy the client credentials',

@@ -1,11 +1,6 @@
 import { EventEmitter } from 'node:events'
 
-import {
-  recordView,
-  recordViewOnceSent,
-  secretIdOf,
-  ViewOf
-} from './record-view.js'
+import { recordView, recordViewOnceSent, ViewOf } from './record-view.js'
 import { config } from '#/config/config.js'
 
 vi.mock('#/server/common/helpers/client-sync-auth-header.js', () => ({
@@ -66,24 +61,15 @@ describe('Recording views', () => {
       expect(request.logger.error).not.toHaveBeenCalled()
     })
 
-    test.each([
-      { secretId: 'secret-1', sent: 'secret-1' },
-      { secretId: null, sent: null },
-      { secretId: undefined, sent: null }
-    ])(
-      'Should tell Client Sync which secret was shown, as $sent',
-      async ({ secretId, sent }) => {
-        await recordView(request, clientId, ViewOf.SECRET, secretId)
+    test('Should tell Client Sync who was shown which new secret', async () => {
+      await recordView(request, clientId, ViewOf.SECRET)
 
-        const [url, options] = fetchMock.mock.calls[0]
-        expect(url.toString()).toMatch(
-          new RegExp(`/${clientId}/secret-viewed$`)
-        )
-        expect(options.headers['Content-Type']).toEqual('application/json')
-        expect(JSON.parse(options.body)).toStrictEqual({ secretId: sent })
-        expect(decodedActor(options)).toMatchObject({ id: username })
-      }
-    )
+      const [url, options] = fetchMock.mock.calls[0]
+      expect(url.toString()).toMatch(new RegExp(`/${clientId}/secret-viewed$`))
+      expect(options.method).toEqual('POST')
+      expect(options.body).toBeUndefined()
+      expect(decodedActor(options)).toMatchObject({ id: username })
+    })
 
     test.each([
       {
@@ -108,7 +94,7 @@ describe('Recording views', () => {
         fails()
 
         await expect(
-          recordView(request, clientId, ViewOf.SECRET, 'secret-1')
+          recordView(request, clientId, ViewOf.SECRET)
         ).resolves.toBeUndefined()
 
         expect(request.logger.error).toHaveBeenCalledWith(
@@ -138,7 +124,7 @@ describe('Recording views', () => {
     test('Should not record a view when an error page was sent instead', async () => {
       request.raw.res.statusCode = 500
 
-      recordViewOnceSent(request, clientId, ViewOf.SECRET, 'secret-1')
+      recordViewOnceSent(request, clientId, ViewOf.SECRET)
       request.raw.res.emit('finish')
       await new Promise((resolve) => setTimeout(resolve, 20))
 
@@ -153,18 +139,6 @@ describe('Recording views', () => {
       await new Promise((resolve) => setTimeout(resolve, 20))
 
       expect(fetchMock).not.toHaveBeenCalled()
-    })
-  })
-
-  describe('#secretIdOf', () => {
-    test.each([
-      { body: { secretId: 'secret-1' }, secretId: 'secret-1' },
-      { body: { secretId: null }, secretId: null },
-      { body: { secretId: 42 }, secretId: null },
-      { body: {}, secretId: null },
-      { body: undefined, secretId: null }
-    ])('Should take $secretId from $body', ({ body, secretId }) => {
-      expect(secretIdOf(body)).toEqual(secretId)
     })
   })
 })

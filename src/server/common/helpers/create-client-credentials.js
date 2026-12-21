@@ -5,7 +5,6 @@ import { statusCodes } from '#/server/common/constants/status-codes.js'
 import { actorHeader } from '#/server/common/helpers/client-sync-actor.js'
 import { clientSyncAuthHeader } from '#/server/common/helpers/client-sync-auth-header.js'
 import { outcomeOf } from '#/server/common/helpers/client-sync-outcome.js'
-import { secretIdOf } from '#/server/common/helpers/record-view.js'
 
 // Client Sync checks for a duplicate name, asks CDP to create the client and
 // saves it before replying. It allows CDP up to 120 seconds for each call, as
@@ -36,7 +35,7 @@ export class CreateClientCredentialsError extends Error {
  * @param {string} clientName - The new client's name
  * @param {import('#/server/common/helpers/client-sync-actor.js').ClientSyncActor} [actor]
  * - The signed-in user, for Client Sync's audit events
- * @returns {Promise<{isDuplicate: true} | {isDuplicate: false, credentials: {clientId: string, clientName: string, clientSecret: string, secretId: string | null}}>}
+ * @returns {Promise<{isDuplicate: true} | {isDuplicate: false, credentials: {clientId: string, clientName: string, clientSecret: string}}>}
  * The new credentials, or isDuplicate when a client with the name already exists
  */
 export async function createClientCredentials(clientName, actor) {
@@ -95,21 +94,6 @@ export async function createClientCredentials(clientName, actor) {
     )
   }
 
-  return {
-    isDuplicate: false,
-    credentials: await credentialsOf(response, clientName)
-  }
-}
-
-/**
- * The new credentials from Client Sync's response to a create, without ever
- * quoting the body, which holds the secret
- * @param {Response} response - A successful response
- * @param {string} clientName - The client's name
- * @returns {Promise<{clientId: string, clientName: string, clientSecret: string, secretId: string | null}>}
- * The credentials
- */
-async function credentialsOf(response, clientName) {
   // A parse error would quote part of the body, which holds the secret
   let body
   try {
@@ -138,5 +122,8 @@ async function credentialsOf(response, clientName) {
     )
   }
 
-  return { clientId, clientName, clientSecret, secretId: secretIdOf(body) }
+  return {
+    isDuplicate: false,
+    credentials: { clientId, clientName, clientSecret }
+  }
 }

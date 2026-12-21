@@ -26,16 +26,6 @@ const actions = {
 }
 
 /**
- * The id Client Sync returns with a new secret, for saying which secret was
- * shown. Null when Client Sync doesn't know it.
- * @param {object} [body] - Client Sync's response with the new secret
- * @returns {string | null} The secret's id
- */
-export function secretIdOf(body) {
-  return typeof body?.secretId === 'string' ? body.secretId : null
-}
-
-/**
  * Tells Client Sync that the signed-in user has been shown a client, or its
  * new secret, for its audit events: once the page has been sent, so only a
  * page that reached them counts, and the page never waits for it. A HEAD
@@ -43,9 +33,8 @@ export function secretIdOf(body) {
  * @param {import('@hapi/hapi').Request} request - The request for the page
  * @param {string} clientId - The client shown
  * @param {string} viewOf - One of ViewOf
- * @param {string | null} [secretId] - The secret shown, for ViewOf.SECRET
  */
-export function recordViewOnceSent(request, clientId, viewOf, secretId) {
+export function recordViewOnceSent(request, clientId, viewOf) {
   if (request.method === 'head') {
     return
   }
@@ -60,7 +49,7 @@ export function recordViewOnceSent(request, clientId, viewOf, secretId) {
       }
 
       // Nothing waits for it. It logs its own failures, so never rejects
-      recordView(request, clientId, viewOf, secretId).catch(() => {})
+      recordView(request, clientId, viewOf).catch(() => {})
     })
   )
 }
@@ -71,26 +60,22 @@ export function recordViewOnceSent(request, clientId, viewOf, secretId) {
  * @param {import('@hapi/hapi').Request} request - The request for the page
  * @param {string} clientId - The client shown
  * @param {string} viewOf - One of ViewOf
- * @param {string | null} [secretId] - The secret shown, for ViewOf.SECRET
  * @returns {Promise<void>}
  */
-export async function recordView(request, clientId, viewOf, secretId) {
+export async function recordView(request, clientId, viewOf) {
   try {
     const tenantServiceName = config.get('clientCredentials.tenantServiceName')
     const url = new URL(
       `/clients/${encodeURIComponent(tenantServiceName)}/${encodeURIComponent(clientId)}/${viewOf}`,
       config.get('services.clientSync')
     )
-    const isSecret = viewOf === ViewOf.SECRET
 
     const response = await fetch(url, {
       method: 'POST',
       headers: withTraceId(config.get('tracing.header'), {
         Authorization: await clientSyncAuthHeader(),
-        ...actorHeader(clientSyncActor(request)),
-        ...(isSecret && { 'Content-Type': 'application/json' })
+        ...actorHeader(clientSyncActor(request))
       }),
-      ...(isSecret && { body: JSON.stringify({ secretId: secretId ?? null }) }),
       signal: AbortSignal.timeout(requestTimeoutMs)
     })
 
