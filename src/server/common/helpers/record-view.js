@@ -1,3 +1,5 @@
+import { AsyncResource } from 'node:async_hooks'
+
 import { withTraceId } from '@defra/hapi-tracing'
 
 import { config } from '#/config/config.js'
@@ -6,6 +8,7 @@ import {
   clientSyncActor
 } from '#/server/common/helpers/client-sync-actor.js'
 import { clientSyncAuthHeader } from '#/server/common/helpers/client-sync-auth-header.js'
+import { statusCodes } from '#/server/common/constants/status-codes.js'
 
 // Nothing waits for this, but a hung call shouldn't be held open for long
 const requestTimeoutMs = 5_000
@@ -36,7 +39,7 @@ export function secretIdOf(body) {
  * Tells Client Sync that the signed-in user has been shown a client, or its
  * new secret, for its audit events: once the page has been sent, so only a
  * page that reached them counts, and the page never waits for it. A HEAD
- * request shows nothing, so records nothing.
+ * request, or an error page sent instead, shows nothing, so records nothing.
  * @param {import('@hapi/hapi').Request} request - The request for the page
  * @param {string} clientId - The client shown
  * @param {string} viewOf - One of ViewOf
@@ -47,10 +50,19 @@ export function recordViewOnceSent(request, clientId, viewOf, secretId) {
     return
   }
 
-  request.raw.res.once('finish', () => {
-    // It never throws
-    void recordView(request, clientId, viewOf, secretId)
-  })
+  // Bound to the request's async context, which node's finish event fires
+  // outside, so the view keeps the request's trace id
+  request.raw.res.once(
+    'finish',
+    AsyncResource.bind(() => {
+      if (request.raw.res.statusCode !== statusCodes.ok) {
+        return
+      }
+
+      // Nothing waits for it, and it never throws
+      recordView(request, clientId, viewOf, secretId)
+    })
+  )
 }
 
 /**

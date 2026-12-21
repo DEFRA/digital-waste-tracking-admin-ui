@@ -251,6 +251,20 @@ describe('#softwareProviderController', () => {
     await vi.waitFor(() => expect(views()).toHaveLength(2))
   })
 
+  test("Should record the view with the request's trace id", async () => {
+    const tracingHeader = config.get('tracing.header')
+
+    await server.inject({
+      method: 'GET',
+      url: `/software-providers/${clientId}`,
+      auth: signedInAs(),
+      headers: { [tracingHeader]: 'trace-123' }
+    })
+
+    await vi.waitFor(() => expect(views()).toHaveLength(1))
+    expect(views()[0][1].headers[tracingHeader]).toEqual('trace-123')
+  })
+
   test('Should still show the page when the view cannot be recorded', async () => {
     fetchMock.mockImplementation((_url, options) =>
       options.method === 'POST'

@@ -28,7 +28,7 @@ describe('Recording views', () => {
     vi.stubGlobal('fetch', fetchMock)
     request = {
       method: 'get',
-      raw: { res: new EventEmitter() },
+      raw: { res: Object.assign(new EventEmitter(), { statusCode: 200 }) },
       auth: {
         credentials: { username, name: 'Jo Bloggs', roles: ['admin'] }
       },
@@ -133,6 +133,16 @@ describe('Recording views', () => {
 
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
       expect(String(fetchMock.mock.calls[0][0])).toMatch(/\/viewed$/)
+    })
+
+    test('Should not record a view when an error page was sent instead', async () => {
+      request.raw.res.statusCode = 500
+
+      recordViewOnceSent(request, clientId, ViewOf.SECRET, 'secret-1')
+      request.raw.res.emit('finish')
+      await new Promise((resolve) => setTimeout(resolve, 20))
+
+      expect(fetchMock).not.toHaveBeenCalled()
     })
 
     test('Should not record a view for a HEAD request, which shows nothing', async () => {
