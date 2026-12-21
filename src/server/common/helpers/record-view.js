@@ -59,8 +59,8 @@ export function recordViewOnceSent(request, clientId, viewOf, secretId) {
         return
       }
 
-      // Nothing waits for it, and it never throws
-      recordView(request, clientId, viewOf, secretId)
+      // Nothing waits for it. It logs its own failures, so never rejects
+      recordView(request, clientId, viewOf, secretId).catch(() => {})
     })
   )
 }
@@ -98,7 +98,8 @@ export async function recordView(request, clientId, viewOf, secretId) {
       throw new Error(`${response.status} ${response.statusText}`)
     }
   } catch (err) {
-    const user = request.auth.credentials?.username
+    const { username } = request.auth.credentials ?? {}
+    const user = typeof username === 'string' ? username : 'unknown'
     const action = actions[viewOf]
 
     // As auditWriteAction logs, so it can be found the same way. A timeout
