@@ -6,6 +6,7 @@ import { serviceErrorAlert } from '#/server/common/constants/service-error.js'
 import { auditWriteAction } from '#/server/common/helpers/audit-write-action.js'
 import { getClient } from '#/server/common/helpers/get-client.js'
 import { rotateClientCredential } from '#/server/common/helpers/rotate-client-credential.js'
+import { clientSyncActor } from '#/server/common/helpers/client-sync-actor.js'
 
 const addAction = 'added another client secret'
 
@@ -34,7 +35,7 @@ export function addClientCredentialsSubmitController(store) {
     options,
     async handler(request, h) {
       const { clientId } = request.params
-      const client = await getClient(clientId)
+      const client = await getClient(clientId, clientSyncActor(request))
 
       // Deleted since it was last seen, as by someone else
       if (!client) {
@@ -48,7 +49,10 @@ export function addClientCredentialsSubmitController(store) {
 
       let result
       try {
-        result = await rotateClientCredential(clientId)
+        result = await rotateClientCredential(
+          clientId,
+          clientSyncActor(request)
+        )
       } catch (err) {
         const outcome = err.outcome ?? 'unknown'
         auditWriteAction(request, {

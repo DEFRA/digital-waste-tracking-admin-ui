@@ -2,6 +2,7 @@ import { withTraceId } from '@defra/hapi-tracing'
 
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { actorHeader } from '#/server/common/helpers/client-sync-actor.js'
 import { clientSyncAuthHeader } from '#/server/common/helpers/client-sync-auth-header.js'
 import { outcomeOf } from '#/server/common/helpers/client-sync-outcome.js'
 
@@ -30,10 +31,12 @@ export class RotateClientCredentialError extends Error {
  * The response holds the new client secret, which is only available now, so it's
  * never logged, including when the request fails.
  * @param {string} clientId - The client whose secret to rotate
+ * @param {import('#/server/common/helpers/client-sync-actor.js').ClientSyncActor} [actor]
+ * - The signed-in user, for Client Sync's audit events
  * @returns {Promise<{isNotFound: boolean, credentials?: {clientId: string, clientName: string, clientSecret: string}}>}
  * isNotFound when Client Sync doesn't have the client, as when it's since been deleted
  */
-export async function rotateClientCredential(clientId) {
+export async function rotateClientCredential(clientId, actor) {
   const tenantServiceName = config.get('clientCredentials.tenantServiceName')
   const url = new URL(
     `/clients/${encodeURIComponent(tenantServiceName)}/${encodeURIComponent(clientId)}/rotate`,
@@ -55,7 +58,8 @@ export async function rotateClientCredential(clientId) {
   }
 
   const headers = withTraceId(config.get('tracing.header'), {
-    Authorization: authorization
+    Authorization: authorization,
+    ...actorHeader(actor)
   })
 
   // Built first, so only fetch's errors are caught: once it's called, the

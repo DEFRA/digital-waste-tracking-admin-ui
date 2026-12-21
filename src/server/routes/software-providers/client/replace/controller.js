@@ -7,6 +7,7 @@ import { flashKeys } from '#/server/common/constants/flash-keys.js'
 import { getClient } from '#/server/common/helpers/get-client.js'
 import { securityTeamEmail } from '#/server/common/helpers/security-team-email.js'
 import { replaceClientCredential } from '#/server/common/helpers/replace-client-credential.js'
+import { clientSyncActor } from '#/server/common/helpers/client-sync-actor.js'
 
 const replaceAction = 'replaced software provider'
 
@@ -26,7 +27,10 @@ const options = {
 export const replaceClientCredentialsController = {
   options,
   async handler(request, h) {
-    const client = await getClient(request.params.clientId)
+    const client = await getClient(
+      request.params.clientId,
+      clientSyncActor(request)
+    )
 
     if (!client) {
       return h.redirect(paths.softwareProviders)
@@ -65,7 +69,7 @@ export function replaceClientCredentialsSubmitController(store) {
     options,
     async handler(request, h) {
       const { clientId } = request.params
-      const client = await getClient(clientId)
+      const client = await getClient(clientId, clientSyncActor(request))
 
       // Deleted since it was looked up, as by someone else
       if (!client) {
@@ -80,7 +84,10 @@ export function replaceClientCredentialsSubmitController(store) {
 
       let result
       try {
-        result = await replaceClientCredential(clientId)
+        result = await replaceClientCredential(
+          clientId,
+          clientSyncActor(request)
+        )
       } catch (err) {
         const errorOutcome = err.outcome ?? 'unknown'
         auditWriteAction(request, {

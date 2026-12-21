@@ -2,6 +2,7 @@ import { withTraceId } from '@defra/hapi-tracing'
 
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { actorHeader } from '#/server/common/helpers/client-sync-actor.js'
 import { clientSyncAuthHeader } from '#/server/common/helpers/client-sync-auth-header.js'
 import { outcomeOf } from '#/server/common/helpers/client-sync-outcome.js'
 
@@ -34,11 +35,13 @@ export class ReplaceClientCredentialError extends Error {
  *
  * This response is never logged, as it contains the secret value.
  * @param {string} clientId - The client whose secret to replace
+ * @param {import('#/server/common/helpers/client-sync-actor.js').ClientSyncActor} [actor]
+ * - The signed-in user, for Client Sync's audit events
  * @returns {Promise<{isNotFound: boolean, isConflict?: boolean, credentials?: {clientId: string, clientSecret: string}}>}
  * isNotFound when Client Sync doesn't have the client, as when it's since been
  * deleted, and isConflict when it can't replace this client's secret
  */
-export async function replaceClientCredential(clientId) {
+export async function replaceClientCredential(clientId, actor) {
   const tenantServiceName = config.get('clientCredentials.tenantServiceName')
   const url = new URL(
     `/clients/${encodeURIComponent(tenantServiceName)}/${encodeURIComponent(clientId)}/replace`,
@@ -60,7 +63,8 @@ export async function replaceClientCredential(clientId) {
   }
 
   const headers = withTraceId(config.get('tracing.header'), {
-    Authorization: authorization
+    Authorization: authorization,
+    ...actorHeader(actor)
   })
 
   let response

@@ -2,6 +2,7 @@ import { withTraceId } from '@defra/hapi-tracing'
 
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { actorHeader } from '#/server/common/helpers/client-sync-actor.js'
 import { clientSyncAuthHeader } from '#/server/common/helpers/client-sync-auth-header.js'
 import { outcomeOf } from '#/server/common/helpers/client-sync-outcome.js'
 
@@ -28,10 +29,12 @@ export class RemoveClientCredentialError extends Error {
  * environment the portal is running in. The client's newest secret is always
  * kept, so a client with one secret is left with it.
  * @param {string} clientId - The client whose oldest secret to remove
+ * @param {import('#/server/common/helpers/client-sync-actor.js').ClientSyncActor} [actor]
+ * - The signed-in user, for Client Sync's audit events
  * @returns {Promise<{isNotFound: boolean}>} isNotFound when Client Sync
  * doesn't have the client, as when it's since been deleted
  */
-export async function removeClientCredential(clientId) {
+export async function removeClientCredential(clientId, actor) {
   const tenantServiceName = config.get('clientCredentials.tenantServiceName')
   const url = new URL(
     `/clients/${encodeURIComponent(tenantServiceName)}/${encodeURIComponent(clientId)}/purge`,
@@ -53,7 +56,8 @@ export async function removeClientCredential(clientId) {
   }
 
   const headers = withTraceId(config.get('tracing.header'), {
-    Authorization: authorization
+    Authorization: authorization,
+    ...actorHeader(actor)
   })
 
   // Built first, so only fetch's errors are caught: once it's called, the

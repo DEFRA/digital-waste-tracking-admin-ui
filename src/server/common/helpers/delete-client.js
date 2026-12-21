@@ -2,6 +2,7 @@ import { withTraceId } from '@defra/hapi-tracing'
 
 import { config } from '#/config/config.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { actorHeader } from '#/server/common/helpers/client-sync-actor.js'
 import { clientSyncAuthHeader } from '#/server/common/helpers/client-sync-auth-header.js'
 import { outcomeOf } from '#/server/common/helpers/client-sync-outcome.js'
 
@@ -25,10 +26,12 @@ export class DeleteClientError extends Error {
  * Deletes a client of the configured service, and all its secrets, with the
  * DWT Client Sync backend, for the environment the portal is running in.
  * @param {string} clientId - The client to delete
+ * @param {import('#/server/common/helpers/client-sync-actor.js').ClientSyncActor} [actor]
+ * - The signed-in user, for Client Sync's audit events
  * @returns {Promise<{isNotFound: boolean}>} isNotFound when Client Sync
  * doesn't have the client, as when it has already been deleted
  */
-export async function deleteClient(clientId) {
+export async function deleteClient(clientId, actor) {
   const tenantServiceName = config.get('clientCredentials.tenantServiceName')
   const url = new URL(
     `/clients/${encodeURIComponent(tenantServiceName)}/${encodeURIComponent(clientId)}`,
@@ -47,7 +50,8 @@ export async function deleteClient(clientId) {
   }
 
   const headers = withTraceId(config.get('tracing.header'), {
-    Authorization: authorization
+    Authorization: authorization,
+    ...actorHeader(actor)
   })
 
   // Built first, so only fetch's errors are caught: once it's called, the

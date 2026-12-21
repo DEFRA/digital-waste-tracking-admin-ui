@@ -6,6 +6,7 @@ import { environmentName } from '#/server/common/helpers/environment.js'
 import { clientPath, paths } from '#/server/common/constants/paths.js'
 import { flashKeys } from '#/server/common/constants/flash-keys.js'
 import { statusCodes } from '#/server/common/constants/status-codes.js'
+import { clientSyncActor } from '#/server/common/helpers/client-sync-actor.js'
 
 export const softwareProviderController = {
   options: {
@@ -29,7 +30,10 @@ export const softwareProviderController = {
       return h.response().code(statusCodes.notFound)
     }
 
-    const credentials = await getClientCredentialsById(request.params.clientId)
+    const credentials = await getClientCredentialsById(
+      request.params.clientId,
+      clientSyncActor(request)
+    )
 
     // Deleted, as by someone else, or never existed
     if (!credentials) {
