@@ -35,7 +35,7 @@ export function addClientCredentialsSubmitController(store) {
     options,
     async handler(request, h) {
       const { clientId } = request.params
-      const client = await getClient(clientId, clientSyncActor(request))
+      const client = await getClient(clientId)
 
       // Deleted since it was last seen, as by someone else
       if (!client) {

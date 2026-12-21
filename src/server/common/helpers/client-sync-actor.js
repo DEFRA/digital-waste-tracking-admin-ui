@@ -1,14 +1,18 @@
 /**
- * Tells Client Sync which signed-in user it's acting for, so its audit events
- * (DWTSPI-540) name the user rather than this service. Client Sync believes
- * the header only from this service, which it knows from the STS token.
+ * Tells Client Sync which signed-in user is making a change, so its audit
+ * events (DWTSPI-540) name the user rather than this service. Sent only on
+ * the calls that change something, as only those are audited. Client Sync
+ * believes the header only from this service, which it knows from the STS
+ * token, or the basic auth username until DWTSPI-551 is rolled out.
  */
 
 /** The header Client Sync reads the user from */
 export const ACTOR_HEADER = 'x-dwt-actor'
 
-// Client Sync ignores the whole header if a field is longer than it allows,
-// so fields are cut to fit rather than lose the user
+// Client Sync ignores the whole header if a field is too long or a role is
+// empty. The descriptive fields are cut to fit rather than lose the user, but
+// never the id, which would then name someone else
+const MAX_ID_LENGTH = 256
 const MAX_NAME_LENGTH = 256
 const MAX_ROLE_LENGTH = 128
 const MAX_ROLES = 20
@@ -16,7 +20,8 @@ const MAX_USER_AGENT_LENGTH = 1024
 
 /**
  * @typedef {object} ClientSyncActor - The signed-in user, as Client Sync wants it
- * @property {string} id - Their Entra username
+ * @property {string} id - Who they are: their Entra username, or their email
+ * or object id when Entra gives no username
  * @property {string} name - Their display name
  * @property {string[]} roles - Their app roles
  * @property {string | null} userAgent - Their browser
@@ -25,19 +30,23 @@ const MAX_USER_AGENT_LENGTH = 1024
 /**
  * @param {import('@hapi/hapi').Request} request - The request
  * @returns {ClientSyncActor | undefined} The signed-in user, or undefined
- * when no one is signed in
+ * when no one is signed in, or their id is too long to send whole
  */
 export function clientSyncActor(request) {
   const { username, name, roles } = request.auth?.credentials ?? {}
 
-  if (!username) {
+  const id = username ? String(username) : ''
+
+  if (!id || id.length > MAX_ID_LENGTH) {
     return undefined
   }
 
   return {
-    id: String(username).slice(0, MAX_NAME_LENGTH),
-    name: String(name ?? '').slice(0, MAX_NAME_LENGTH),
+    id,
+    // An audit trail reads better with the username than with no name
+    name: String(name || id).slice(0, MAX_NAME_LENGTH),
     roles: (Array.isArray(roles) ? roles : [])
+      .filter(Boolean)
       .slice(0, MAX_ROLES)
       .map((role) => String(role).slice(0, MAX_ROLE_LENGTH)),
     userAgent:

@@ -27,10 +27,7 @@ const options = {
 export const deleteSoftwareProviderViewController = {
   options,
   async handler(request, h) {
-    const client = await getClient(
-      request.params.clientId,
-      clientSyncActor(request)
-    )
+    const client = await getClient(request.params.clientId)
 
     if (!client) {
       return h.redirect(paths.softwareProviders)
@@ -49,7 +46,7 @@ export const deleteSoftwareProviderSubmitController = {
   options,
   async handler(request, h) {
     const { clientId } = request.params
-    const client = await getClient(clientId, clientSyncActor(request))
+    const client = await getClient(clientId)
 
     if (!client) {
       return h.redirect(paths.softwareProviders)

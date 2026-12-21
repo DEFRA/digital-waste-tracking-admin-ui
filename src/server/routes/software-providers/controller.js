@@ -6,7 +6,6 @@ import {
 } from '#/server/common/helpers/environment.js'
 import { clientPath, paths } from '#/server/common/constants/paths.js'
 import { flashKeys } from '#/server/common/constants/flash-keys.js'
-import { clientSyncActor } from '#/server/common/helpers/client-sync-actor.js'
 
 /**
  * Orders client credentials by client name, then by client ID so that clients
@@ -49,9 +48,7 @@ export const softwareProvidersController = {
 
     // Sorted here as well as by the sortable table's script, so the table is
     // in order without JavaScript
-    const clientCredentials = (
-      await getClientCredentials(clientSyncActor(request))
-    )
+    const clientCredentials = (await getClientCredentials())
       .map(({ clientName, clientId }) => ({
         clientName: clientName ?? '',
         clientId: clientId ?? '',

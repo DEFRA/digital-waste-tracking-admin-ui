@@ -22,7 +22,12 @@ const clientWith = (secrets) => ({
   secrets
 })
 
-const auth = signedInAs('jo.bloggs@defra.onmicrosoft.com')
+// A display name unlike the username, so the test can tell them apart
+const signedIn = signedInAs('jo.bloggs@defra.onmicrosoft.com')
+const auth = {
+  ...signedIn,
+  credentials: { ...signedIn.credentials, name: 'Jo Bloggs' }
+}
 const userAgent = 'Mozilla/5.0 (Macintosh) Safari/605.1.15'
 
 describe('Telling Client Sync who the user is', () => {
@@ -75,106 +80,86 @@ describe('Telling Client Sync who the user is', () => {
   const pool = '/clients/waste-movement-external-api'
   const stored = `${pool}/${clientId}`
 
-  // Each page, a Client Sync call it must make, and the secrets it needs:
-  // adding a secret needs room for another, removing one needs two
+  // Each action, the Client Sync call it must make, and the secrets it
+  // needs: adding a secret needs room for another, removing one needs two
   test.each([
     {
-      name: 'listing providers',
-      method: 'GET',
-      url: '/software-providers',
-      call: `GET ${pool}`
-    },
-    {
-      name: 'viewing a provider',
-      method: 'GET',
-      url: provider,
-      call: `GET ${stored}`
-    },
-    {
       name: 'creating a provider',
-      method: 'POST',
       url: '/software-providers/create',
       call: `POST ${pool}`,
       payload: { clientName: 'New_Provider' }
     },
     {
       name: 'adding a secret',
-      method: 'POST',
       url: `${provider}/add-secret`,
       call: `POST ${stored}/rotate`,
       secrets: oneSecret
     },
     {
-      name: 'confirming a replace',
-      method: 'GET',
-      url: `${provider}/replace`,
-      call: `GET ${stored}`
-    },
-    {
       name: 'replacing a secret',
-      method: 'POST',
       url: `${provider}/replace`,
       call: `POST ${stored}/replace`,
       secrets: oneSecret
     },
     {
-      name: 'confirming a removal',
-      method: 'GET',
-      url: `${provider}/remove`,
-      call: `GET ${stored}`
-    },
-    {
       name: 'removing a secret',
-      method: 'POST',
       url: `${provider}/remove`,
       call: `POST ${stored}/purge`
     },
     {
-      name: 'confirming a delete',
-      method: 'GET',
-      url: `${provider}/delete`,
-      call: `GET ${stored}`
-    },
-    {
       name: 'deleting a provider',
-      method: 'POST',
       url: `${provider}/delete`,
       call: `DELETE ${stored}`
     }
   ])(
-    'Should name the signed-in user on every Client Sync call when $name',
-    async ({ method, url, call, payload, secrets = twoSecrets }) => {
+    'Should name the signed-in user when $name',
+    async ({ url, call, payload, secrets = twoSecrets }) => {
       clientSyncHas(secrets)
-      const request = {
-        method,
-        url,
-        auth,
-        headers: { 'user-agent': userAgent }
-      }
 
       await server.inject(
-        method === 'POST' ? withCrumb({ ...request, payload }) : request
+        withCrumb({
+          method: 'POST',
+          url,
+          auth,
+          headers: { 'user-agent': userAgent },
+          payload
+        })
       )
 
-      const calls = clientSyncCalls()
-      expect(
-        calls.map(
-          ([callUrl, options]) =>
-            `${options.method} ${new URL(callUrl).pathname}`
-        )
-      ).toContain(call)
+      const change = clientSyncCalls().find(
+        ([callUrl, options]) =>
+          `${options.method} ${new URL(callUrl).pathname}` === call
+      )
+      expect(change).toBeDefined()
 
-      for (const [, options] of calls) {
-        const header = options.headers['x-dwt-actor']
-        expect(
-          JSON.parse(Buffer.from(header, 'base64url').toString())
-        ).toStrictEqual({
-          id: 'jo.bloggs@defra.onmicrosoft.com',
-          name: 'jo.bloggs@defra.onmicrosoft.com',
-          roles: auth.credentials.roles,
-          userAgent
-        })
-      }
+      const header = change[1].headers['x-dwt-actor']
+      expect(
+        JSON.parse(Buffer.from(header, 'base64url').toString())
+      ).toStrictEqual({
+        id: 'jo.bloggs@defra.onmicrosoft.com',
+        name: 'Jo Bloggs',
+        roles: auth.credentials.roles,
+        userAgent
+      })
     }
   )
+
+  // Only changes are audited, so nothing else needs to say who the user is
+  test.each([
+    { name: 'listing providers', url: '/software-providers' },
+    { name: 'viewing a provider', url: provider },
+    { name: 'confirming a replace', url: `${provider}/replace` },
+    { name: 'confirming a removal', url: `${provider}/remove` },
+    { name: 'confirming a delete', url: `${provider}/delete` }
+  ])('Should not name the user when $name', async ({ url }) => {
+    clientSyncHas(twoSecrets)
+
+    await server.inject({ method: 'GET', url, auth })
+
+    const calls = clientSyncCalls()
+    expect(calls.length).toBeGreaterThan(0)
+    for (const [, options] of calls) {
+      expect(options.headers).not.toHaveProperty('x-dwt-actor')
+    }
+  })
 })

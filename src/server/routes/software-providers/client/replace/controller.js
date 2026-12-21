@@ -27,10 +27,7 @@ const options = {
 export const replaceClientCredentialsController = {
   options,
   async handler(request, h) {
-    const client = await getClient(
-      request.params.clientId,
-      clientSyncActor(request)
-    )
+    const client = await getClient(request.params.clientId)
 
     if (!client) {
       return h.redirect(paths.softwareProviders)
@@ -69,7 +66,7 @@ export function replaceClientCredentialsSubmitController(store) {
     options,
     async handler(request, h) {
       const { clientId } = request.params
-      const client = await getClient(clientId, clientSyncActor(request))
+      const client = await getClient(clientId)
 
       // Deleted since it was looked up, as by someone else
       if (!client) {

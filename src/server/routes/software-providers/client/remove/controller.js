@@ -34,10 +34,7 @@ const options = {
  */
 async function clientToRemove(request, h) {
   // The client comes with its secrets, so one request is enough
-  const client = await getClient(
-    request.params.clientId,
-    clientSyncActor(request)
-  )
+  const client = await getClient(request.params.clientId)
 
   // Deleted since it was last seen, as by someone else
   if (!client) {

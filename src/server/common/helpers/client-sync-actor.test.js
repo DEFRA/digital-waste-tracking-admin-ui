@@ -34,20 +34,32 @@ describe('#clientSyncActor', () => {
     expect(clientSyncActor({ auth: {}, headers: {} })).toBeUndefined()
   })
 
-  test('Should cope with a user without a name, roles or browser', () => {
+  test('Should name a user without a display name by their username', () => {
     expect(
       clientSyncActor({
         auth: { credentials: { username: 'jo' } },
         headers: {}
       })
-    ).toStrictEqual({ id: 'jo', name: '', roles: [], userAgent: null })
+    ).toStrictEqual({ id: 'jo', name: 'jo', roles: [], userAgent: null })
   })
 
-  test('Should cut fields to what Client Sync accepts, rather than lose the user', () => {
+  test('Should leave out empty roles, which Client Sync refuses', () => {
+    expect(
+      clientSyncActor(requestFor({ ...user, roles: ['', 'admin'] })).roles
+    ).toStrictEqual(['admin'])
+  })
+
+  test('Should send no user rather than cut their id, which would name someone else', () => {
+    expect(
+      clientSyncActor(requestFor({ ...user, username: 'u'.repeat(257) }))
+    ).toBeUndefined()
+  })
+
+  test('Should cut the other fields to what Client Sync accepts, rather than lose the user', () => {
     const actor = clientSyncActor(
       requestFor(
         {
-          username: 'u'.repeat(300),
+          username: 'u'.repeat(256),
           name: 'n'.repeat(300),
           roles: Array.from({ length: 25 }, () => 'r'.repeat(200))
         },
