@@ -1,9 +1,10 @@
 /**
  * Tells Client Sync which signed-in user is making a change, so its audit
  * events (DWTSPI-540) name the user rather than this service. Sent only on
- * the calls that change something, as only those are audited. Client Sync
- * believes the header only from this service, which it knows from the STS
- * token, or the basic auth username until DWTSPI-551 is rolled out.
+ * the calls that change something and on recording views, as only those
+ * are audited. Client Sync believes the header only from this service, which
+ * it knows from the STS token, or the basic auth username until DWTSPI-551 is
+ * rolled out.
  */
 
 /** The header Client Sync reads the user from */

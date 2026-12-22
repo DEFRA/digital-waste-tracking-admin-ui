@@ -23,6 +23,9 @@ const created = {
   clientSecret: 'new-client-secret'
 }
 
+// Long enough for a view recorded after the page is sent to have been sent
+const afterRecording = () => new Promise((resolve) => setTimeout(resolve, 20))
+
 function documentOf(result) {
   return new JSDOM(result).window.document
 }
@@ -546,6 +549,51 @@ describe('Create new credentials', () => {
       expect(otherUser.statusCode).toEqual(302)
       expect(otherUser.headers.location).toEqual('/software-providers')
       expect(otherUser.payload).not.toContain(created.clientSecret)
+    })
+
+    const secretViews = () =>
+      fetchMock.mock.calls.filter(
+        ([url, options]) =>
+          options.method === 'POST' &&
+          String(url).endsWith(`/${created.clientId}/secret-viewed`)
+      )
+
+    test('Should record that the user was shown the new secret, once', async () => {
+      const { response, cookie } = await createCredentials()
+
+      await getCredentialsPage(cookie, response.headers.location)
+      await getCredentialsPage(cookie, response.headers.location)
+      await afterRecording()
+
+      expect(secretViews()).toHaveLength(1)
+      const [, { headers }] = secretViews()[0]
+      expect(
+        JSON.parse(Buffer.from(headers['x-dwt-actor'], 'base64url').toString())
+      ).toMatchObject({ id: auth.credentials.username })
+    })
+
+    test("Should not record a view of another user's new credentials", async () => {
+      const { response } = await createCredentials()
+
+      await server.inject({
+        method: 'GET',
+        url: response.headers.location,
+        auth: signedInAs('test2')
+      })
+      await afterRecording()
+
+      expect(secretViews()).toHaveLength(0)
+    })
+
+    test('Should still show the new secret when the view cannot be recorded', async () => {
+      const { response, cookie } = await createCredentials()
+      fetchMock.mockRejectedValue(new Error('Client Sync is down'))
+
+      const page = await getCredentialsPage(cookie, response.headers.location)
+
+      await vi.waitFor(() => expect(secretViews()).toHaveLength(1))
+      expect(page.statusCode).toEqual(200)
+      expect(page.payload).toContain(created.clientSecret)
     })
 
     test('Should go to the Software providers page when there are no new credentials', async () => {

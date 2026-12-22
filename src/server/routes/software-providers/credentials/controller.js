@@ -3,6 +3,10 @@ import { flashKeys } from '#/server/common/constants/flash-keys.js'
 import { clientPath, paths } from '#/server/common/constants/paths.js'
 import { environmentName } from '#/server/common/helpers/environment.js'
 import { formatGeneratedOn } from '#/server/common/helpers/format-generated-on.js'
+import {
+  recordViewOnceSent,
+  ViewOf
+} from '#/server/common/helpers/record-view.js'
 
 // The panel capitalises the environment, e.g. "Local environment"
 const capitalise = (text) => text.charAt(0).toUpperCase() + text.slice(1)
@@ -36,6 +40,8 @@ export function newClientCredentialsController(store) {
       }
 
       request.yar.flash(flashKeys.newSecretClientId, credentials.clientId)
+
+      recordViewOnceSent(request, credentials.clientId, ViewOf.SECRET)
 
       return h.view('software-providers/credentials/index', {
         pageTitle: 'Copy the client credentials',
