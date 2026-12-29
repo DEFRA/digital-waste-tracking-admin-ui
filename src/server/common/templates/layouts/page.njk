@@ -49,8 +49,19 @@
   </header>
 
   {% if not signedOut %}
+    {# At the right-hand end of the navigation bar #}
+    {% set signedInUser %}
+      {% if signedInUserName %}
+        <li class="govuk-service-navigation__item app-signed-in-user">
+          <span class="govuk-service-navigation__text">
+            <span>Signed in as <strong>{{ signedInUserName }}</strong></span>
+          </span>
+        </li>
+      {% endif %}
+    {% endset %}
     {{ govukServiceNavigation({
-      navigation: navigation
+      navigation: navigation,
+      slots: { navigationEnd: signedInUser }
     }) }}
   {% endif %}
 {% endblock %}

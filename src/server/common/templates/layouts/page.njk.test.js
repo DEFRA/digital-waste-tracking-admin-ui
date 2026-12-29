@@ -77,4 +77,52 @@ describe('Page Layout', () => {
       expect($tag.attr('class').trim()).toEqual('govuk-tag govuk-tag--teal')
     })
   })
+
+  describe('Signed in user', () => {
+    test('Should show who is signed in, at the end of the navigation bar', () => {
+      const $page = renderTemplate('layouts/page.njk', {
+        signedInUserName: 'Jo Bloggs',
+        getAssetPath: () => 'assets'
+      })
+
+      const $user = $page(
+        '.govuk-service-navigation__list > li.app-signed-in-user:last-child'
+      )
+
+      expect($user.text().replace(/\s+/g, ' ').trim()).toBe(
+        'Signed in as Jo Bloggs'
+      )
+    })
+
+    test('Should escape the name', () => {
+      const $page = renderTemplate('layouts/page.njk', {
+        signedInUserName: '<script>alert(1)</script>',
+        getAssetPath: () => 'assets'
+      })
+
+      expect($page('.app-signed-in-user script')).toHaveLength(0)
+      expect($page('.app-signed-in-user strong').text()).toBe(
+        '<script>alert(1)</script>'
+      )
+    })
+
+    test('Should show no one when no one is signed in', () => {
+      const $page = renderTemplate('layouts/page.njk', {
+        getAssetPath: () => 'assets'
+      })
+
+      expect($page('.govuk-service-navigation')).toHaveLength(1)
+      expect($page('.app-signed-in-user')).toHaveLength(0)
+    })
+
+    test('Should show no one on signed out pages', () => {
+      const $page = renderTemplate('layouts/page.njk', {
+        signedOut: true,
+        signedInUserName: 'Jo Bloggs',
+        getAssetPath: () => 'assets'
+      })
+
+      expect($page('.app-signed-in-user')).toHaveLength(0)
+    })
+  })
 })

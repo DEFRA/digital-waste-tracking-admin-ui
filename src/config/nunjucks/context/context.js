@@ -16,6 +16,17 @@ const manifestPath = path.join(
 let viteManifest
 
 /**
+ * Who's signed in, as shown in the header: their name from Entra ID, or their
+ * username when Entra ID didn't send one
+ * @param {import('@hapi/hapi').Request} [request] - The request, if there is one
+ * @returns {string | undefined} Their name, or undefined when no one is signed in
+ */
+function signedInUserName(request) {
+  const user = request?.auth?.credentials
+  return user?.name || user?.username
+}
+
+/**
  * The variables every template can use, along with the asset path, which
  * points at the built files in production.
  * @param {import('@hapi/hapi').Request} [request] - The request, if there is one
@@ -40,6 +51,7 @@ export function context(request) {
     navigation: buildNavigation(request),
     environment,
     environmentName: environment,
+    signedInUserName: signedInUserName(request),
     getAssetPath(asset) {
       if (!config.get('isProduction')) {
         return `${assetPath}/${asset}`

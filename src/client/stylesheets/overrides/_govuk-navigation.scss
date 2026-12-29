@@ -95,6 +95,30 @@
   margin-left: -16px;
 }
 
+// Who's signed in, at the right-hand end, set like the links but not one
+.app-signed-in-user {
+  @include govuk-media-query($from: tablet) {
+    margin-left: auto;
+  }
+
+  .govuk-service-navigation__text {
+    display: flex;
+    align-items: center;
+    font-size: 16px;
+    line-height: normal;
+    padding: 12px 16px;
+    // As the links have, so the text lines up with theirs
+    border-bottom: 4px solid transparent;
+    color: $app-white;
+    // A username is an email address, which has no spaces to break at
+    overflow-wrap: anywhere;
+
+    @include govuk-media-query($from: tablet) {
+      margin-right: -16px;
+    }
+  }
+}
+
 .govuk-service-navigation__toggle {
   display: none;
   padding: 12px 16px;

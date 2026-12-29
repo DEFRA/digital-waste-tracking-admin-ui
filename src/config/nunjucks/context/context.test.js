@@ -203,4 +203,39 @@ describe('context and cache', () => {
       })
     })
   })
+
+  describe('#context signed in user', () => {
+    let context
+
+    beforeAll(async () => {
+      ;({ context } = await import('./context.js'))
+    })
+
+    const withCredentials = (credentials) => ({
+      path: '/',
+      auth: { credentials }
+    })
+
+    test("Should give the signed in user's name", () => {
+      expect(
+        context(
+          withCredentials({ name: 'Jo Bloggs', username: 'jo@example.com' })
+        ).signedInUserName
+      ).toBe('Jo Bloggs')
+    })
+
+    test('Should give their username when Entra ID sent no name', () => {
+      expect(
+        context(withCredentials({ username: 'jo@example.com' }))
+          .signedInUserName
+      ).toBe('jo@example.com')
+    })
+
+    test('Should give no name when no one is signed in', () => {
+      expect(
+        context({ path: '/', auth: { credentials: null } }).signedInUserName
+      ).toBeUndefined()
+      expect(context().signedInUserName).toBeUndefined()
+    })
+  })
 })
