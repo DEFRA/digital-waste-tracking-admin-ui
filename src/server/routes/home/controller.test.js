@@ -17,10 +17,12 @@ describe('#homeController', () => {
   })
 
   test('Should provide successful response when given a basic auth credential', async () => {
+    const auth = signedInAs()
+    auth.credentials.name = 'Test User'
     const { result, statusCode } = await server.inject({
       method: 'GET',
       url: '/',
-      auth: signedInAs()
+      auth
     })
 
     const { document } = new JSDOM(result).window
@@ -55,6 +57,13 @@ describe('#homeController', () => {
         .querySelector('.govuk-service-navigation__item--active')
         .textContent.trim()
     ).toEqual('DWT admin portal')
+    // Who's signed in, at the end of the navigation
+    expect(
+      document
+        .querySelector('.app-signed-in-user')
+        .textContent.replace(/\s+/g, ' ')
+        .trim()
+    ).toEqual('Signed in as Test User')
   })
 
   test('Should provide successful response when given a different basic auth credential', async () => {
