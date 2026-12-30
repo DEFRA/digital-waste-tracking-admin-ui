@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs'
 
 import { config } from '#/config/config.js'
 import { buildNavigation } from './build-navigation.js'
+import { paths } from '#/server/common/constants/paths.js'
+import { crumbFieldName } from '#/server/common/constants/crumb.js'
 import { createLogger } from '#/server/common/helpers/logging/logger.js'
 import { environmentName } from '#/server/common/helpers/environment.js'
 
@@ -52,6 +54,11 @@ export function context(request) {
     environment,
     environmentName: environment,
     signedInUserName: signedInUserName(request),
+    signOutPath: paths.signOut,
+    // Crumb only adds it to views it renders itself, not error pages, which
+    // still have the sign out button. From its cookie when the request failed
+    // before crumb read it
+    csrf_token: request?.plugins?.crumb ?? request?.state?.[crumbFieldName],
     getAssetPath(asset) {
       if (!config.get('isProduction')) {
         return `${assetPath}/${asset}`

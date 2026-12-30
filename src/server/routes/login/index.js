@@ -2,7 +2,8 @@ import {
   signInCallbackController,
   signInController,
   signInPageController,
-  signInRedirectCookie
+  signInRedirectCookie,
+  signOutController
 } from './controller.js'
 import { config } from '#/config/config.js'
 import { paths } from '#/server/common/constants/paths.js'
@@ -61,6 +62,20 @@ export const login = {
           // own state check does that job here
           options: { auth: false, plugins: { crumb: false } },
           ...signInCallbackController
+        },
+        {
+          // A form post with the crumb, so another site can't sign them out
+          method: 'POST',
+          path: paths.signOut,
+          // Still signs out, and goes to sign in, if the session has ended
+          options: {
+            auth: {
+              mode: 'try',
+              strategy: entraStrategy,
+              access: { scope: false }
+            }
+          },
+          ...signOutController
         }
       ])
     }

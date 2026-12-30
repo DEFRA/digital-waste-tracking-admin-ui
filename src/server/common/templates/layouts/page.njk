@@ -49,13 +49,20 @@
   </header>
 
   {% if not signedOut %}
-    {# At the right-hand end of the navigation bar #}
+    {# At the right-hand end of the navigation bar. Signing out is a form post
+       with the crumb, so another site can't sign them out #}
     {% set signedInUser %}
       {% if signedInUserName %}
         <li class="govuk-service-navigation__item app-signed-in-user">
           <span class="govuk-service-navigation__text">
             <span>Signed in as <strong>{{ signedInUserName }}</strong></span>
           </span>
+        </li>
+        <li class="govuk-service-navigation__item app-sign-out">
+          <form method="post" action="{{ signOutPath }}">
+            <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+            <button type="submit" class="govuk-service-navigation__link app-sign-out__button" data-testid="sign-out-button">Sign out</button>
+          </form>
         </li>
       {% endif %}
     {% endset %}

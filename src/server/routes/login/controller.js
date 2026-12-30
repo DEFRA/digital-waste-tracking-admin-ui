@@ -7,6 +7,11 @@ import { config } from '#/config/config.js'
 // Where the user was going, kept in a cookie while they sign in (see index.js)
 export const signInRedirectCookie = 'sign-in-redirect'
 
+// They've just signed out, which the sign-in page says once. Not a flash, as
+// reading a flash saves the session even when there's nothing in it, so
+// everyone who only visits the sign-in page would be given one
+const signedOutKey = 'signedOut'
+
 /**
  * The path that starts signing in, then goes on to where the user was going.
  * @param {string} redirectTo - Where the user was going
@@ -29,9 +34,16 @@ export const signInPageController = {
       return h.redirect(safeRedirectPath(request.query.redirectTo))
     }
 
+    // Only straight after signing out
+    const justSignedOut = request.yar.get(signedOutKey) === true
+    if (justSignedOut) {
+      request.yar.clear(signedOutKey)
+    }
+
     return h.view('login/sign-in', {
       pageTitle: 'Sign in',
       signedOut: true,
+      justSignedOut,
       startSignInPath: startSignInPath(
         safeRedirectPath(request.query.redirectTo)
       )
@@ -118,5 +130,28 @@ export const signInCallbackController = {
     })
 
     return h.redirect(redirectTo)
+  }
+}
+
+/**
+ * Signs the user out of the portal: ends their session and sends them to the
+ * sign-in page. Their Entra ID session is left alone, so they stay signed in
+ * to Microsoft's other services, and signing in again doesn't ask for their
+ * password.
+ */
+export const signOutController = {
+  async handler(request, h) {
+    // Removed from the cache first, so if that fails they're told, rather
+    // than shown they've signed out while the session still works. Then a
+    // new, empty session
+    await request.server.yar.revoke(request.yar.id)
+    request.yar.reset()
+    request.yar.set(signedOutKey, true)
+
+    if (request.auth.isAuthenticated) {
+      request.logger.info('Signed out')
+    }
+
+    return h.redirect(paths.signIn)
   }
 }

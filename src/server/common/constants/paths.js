@@ -6,6 +6,8 @@ export const paths = {
   // Where Entra ID sends the user back to after they sign in. It must match a
   // redirect URI on the app registration exactly
   signInCallback: '/auth',
+  // Ends the session, then back to signIn
+  signOut: '/sign-out',
   softwareProviders: '/software-providers',
   createClientCredentials: '/software-providers/create',
   newClientCredentials: '/software-providers/credentials',

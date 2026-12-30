@@ -112,10 +112,33 @@
     color: $app-white;
     // A username is an email address, which has no spaces to break at
     overflow-wrap: anywhere;
+  }
+}
 
-    @include govuk-media-query($from: tablet) {
-      margin-right: -16px;
-    }
+// A form button, so it can post the crumb, set like the links
+.app-sign-out__button {
+  width: 100%;
+  margin: 0;
+  border: 0;
+  border-bottom: 4px solid transparent;
+  background: none;
+  color: $app-white;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  // GOV.UK's transparent outline stays, as it's the focus ring in forced
+  // colours mode, where the yellow is dropped
+  &:focus {
+    color: $app-black;
+  }
+}
+
+// Lines its text up with the page's right-hand edge, as the first link's is
+// with the left
+.app-sign-out {
+  @include govuk-media-query($from: tablet) {
+    margin-right: -16px;
   }
 }
 

@@ -86,12 +86,32 @@ describe('Page Layout', () => {
       })
 
       const $user = $page(
-        '.govuk-service-navigation__list > li.app-signed-in-user:last-child'
+        '.govuk-service-navigation__list > li.app-signed-in-user'
       )
 
       expect($user.text().replace(/\s+/g, ' ').trim()).toBe(
         'Signed in as Jo Bloggs'
       )
+    })
+
+    test('Should have a sign out button after it, posting the crumb', () => {
+      const $page = renderTemplate('layouts/page.njk', {
+        signedInUserName: 'Jo Bloggs',
+        signOutPath: '/sign-out',
+        csrf_token: 'a-crumb',
+        getAssetPath: () => 'assets'
+      })
+
+      const $form = $page(
+        '.govuk-service-navigation__list > li.app-sign-out:last-child form'
+      )
+
+      expect($form.attr('method')).toBe('post')
+      expect($form.attr('action')).toBe('/sign-out')
+      expect($form.find('input[name="csrf_token"]').attr('value')).toBe(
+        'a-crumb'
+      )
+      expect($form.find('button').text().trim()).toBe('Sign out')
     })
 
     test('Should escape the name', () => {
@@ -113,6 +133,7 @@ describe('Page Layout', () => {
 
       expect($page('.govuk-service-navigation')).toHaveLength(1)
       expect($page('.app-signed-in-user')).toHaveLength(0)
+      expect($page('.app-sign-out')).toHaveLength(0)
     })
 
     test('Should show no one on signed out pages', () => {
@@ -123,6 +144,7 @@ describe('Page Layout', () => {
       })
 
       expect($page('.app-signed-in-user')).toHaveLength(0)
+      expect($page('.app-sign-out')).toHaveLength(0)
     })
   })
 })

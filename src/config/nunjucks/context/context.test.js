@@ -88,7 +88,8 @@ describe('context and cache', () => {
             }
           ],
           serviceName: 'DWT admin portal',
-          serviceUrl: '/'
+          serviceUrl: '/',
+          signOutPath: '/sign-out'
         })
       })
 
@@ -198,7 +199,8 @@ describe('context and cache', () => {
             }
           ],
           serviceName: 'DWT admin portal',
-          serviceUrl: '/'
+          serviceUrl: '/',
+          signOutPath: '/sign-out'
         })
       })
     })
