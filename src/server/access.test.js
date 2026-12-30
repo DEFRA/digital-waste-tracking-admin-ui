@@ -46,12 +46,12 @@ describe('Who can see which pages', () => {
     )
   })
 
-  test('Should let anyone signed in see the sign in page, and no other', () => {
+  test('Should let anyone signed in see the sign in page and sign out, and no other', () => {
     const signedIn = routes()
       .filter((route) => route.access === 'signed in')
       .map((route) => route.path)
 
-    expect(signedIn).toEqual([paths.signIn])
+    expect(signedIn.sort()).toEqual([paths.signIn, paths.signOut].sort())
   })
 
   test('Should need the admin role for every other page', () => {

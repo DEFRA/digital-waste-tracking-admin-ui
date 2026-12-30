@@ -142,7 +142,7 @@ describe('Create new credentials', () => {
       )
       // A second submission would only show "already exists", losing the secret
       expect(
-        document.querySelector('form').getAttribute('data-module')
+        document.querySelector('main form').getAttribute('data-module')
       ).toEqual('app-single-submit')
       expect(
         document

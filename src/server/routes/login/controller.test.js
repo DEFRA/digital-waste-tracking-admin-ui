@@ -119,6 +119,14 @@ describe('Signing in with Entra ID', () => {
     server = await createServer()
     await server.initialize()
     oidc = server.plugins['hapi-auth-oidc'].oidc
+    // A page that fails, to sign out from its error page
+    server.route({
+      method: 'GET',
+      path: '/test-fails',
+      handler: () => {
+        throw new Error('Backend unavailable')
+      }
+    })
   })
 
   afterAll(async () => {
@@ -413,6 +421,118 @@ describe('Signing in with Entra ID', () => {
     await get('/auth?error=access_denied&state=a-state')
 
     expect((await get('/')).headers.location).toMatch(/^\/sign-in/)
+  })
+
+  describe('Signing out', () => {
+    const signIn = async () => {
+      await get('/login')
+      await get('/auth?code=a-code&state=a-state')
+    }
+
+    // As the sign out button's form does, with the crumb from the page
+    const signOut = async (crumb = jar.get('csrf_token')?.value) =>
+      jar.keep(
+        await server.inject({
+          method: 'POST',
+          url: '/sign-out',
+          headers: { cookie: jar.header() },
+          payload: crumb === null ? {} : { csrf_token: crumb }
+        })
+      )
+
+    test('Should have a sign out button that posts the crumb', async () => {
+      await signIn()
+      const document = documentOf((await get('/')).result)
+
+      const form = document.querySelector('.app-sign-out form')
+      expect(form.getAttribute('method')).toEqual('post')
+      expect(form.getAttribute('action')).toEqual('/sign-out')
+      expect(
+        form.querySelector('input[name="csrf_token"]').getAttribute('value')
+      ).toEqual(jar.get('csrf_token').value)
+      expect(textOf(form.querySelector('button'))).toEqual('Sign out')
+    })
+
+    test('Should sign them out, and say so on the sign in page', async () => {
+      await signIn()
+      await get('/')
+
+      const { statusCode, headers } = await signOut()
+
+      expect(statusCode).toEqual(statusCodes.found)
+      expect(headers.location).toEqual('/sign-in')
+
+      const document = documentOf((await get('/sign-in')).result)
+      expect(
+        textOf(document.querySelector('[data-testid="signed-out-alert"]'))
+      ).toEqual(
+        "Signed out You have signed out of DWT admin portal. You're still signed in to your Microsoft account."
+      )
+      expectSignedOutHeader(document)
+
+      // Only straight after signing out
+      const again = documentOf((await get('/sign-in')).result)
+      expect(again.querySelector('[data-testid="signed-out-alert"]')).toBeNull()
+
+      expect((await get('/')).headers.location).toMatch(/^\/sign-in/)
+    })
+
+    test('Should end the session, so its cookie no longer signs them in', async () => {
+      await signIn()
+      await get('/')
+      const before = jar.get('session').value
+
+      await signOut()
+
+      // As someone holding the cookie from before signing out would
+      jar.replaceWith({ session: before })
+      expect((await get('/')).headers.location).toMatch(/^\/sign-in/)
+    })
+
+    test('Should not sign them out without the crumb, so another site cannot', async () => {
+      await signIn()
+      await get('/')
+
+      const { statusCode } = await signOut(null)
+
+      expect(statusCode).toEqual(statusCodes.forbidden)
+      expect((await get('/')).statusCode).toEqual(statusCodes.ok)
+    })
+
+    test('Should sign them out from an error page', async () => {
+      await signIn()
+
+      const failed = await get('/test-fails')
+      expect(failed.statusCode).toEqual(statusCodes.internalServerError)
+      const crumb = documentOf(failed.result)
+        .querySelector('.app-sign-out input[name="csrf_token"]')
+        .getAttribute('value')
+
+      const { statusCode, headers } = await signOut(crumb)
+
+      expect(statusCode).toEqual(statusCodes.found)
+      expect(headers.location).toEqual('/sign-in')
+      expect((await get('/')).headers.location).toMatch(/^\/sign-in/)
+    })
+
+    test('Should not start a session for someone who just visits the sign in page', async () => {
+      const { headers } = await get('/sign-in')
+
+      expect(
+        (headers['set-cookie'] ?? []).some((cookie) =>
+          cookie.startsWith('session=')
+        )
+      ).toBe(false)
+    })
+
+    test('Should still go to the sign in page when their session has already ended', async () => {
+      await get('/sign-in')
+
+      const { statusCode, headers } = await signOut()
+
+      expect(statusCode).toEqual(statusCodes.found)
+      expect(headers.location).toEqual('/sign-in')
+    })
   })
 
   describe('Sign in page', () => {
